@@ -145,7 +145,6 @@ final readonly class DonutRepository implements DonutRepositoryInterface
         // A per-write renderer from the provider isolates hole views across requests and concurrent coroutines
         $renderer = $this->rendererProvider->get();
         $donut = ResourceDonut::create($ro, $renderer, $keys, $sMaxAge, $isPage)->withStorageState($ttl, $templateTags);
-        $donut->render($ro, $renderer);
         // Checked on the rendered response before the write adds its own headers
         $storability = $this->declaredCacheControl->storability($ro);
         $keys->addTo($ro);
