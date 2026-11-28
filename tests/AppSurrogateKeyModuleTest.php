@@ -158,7 +158,7 @@ class AppSurrogateKeyModuleTest extends TestCase
         $view->uri = new Uri('app://self/direct-view');
         $view->view = 'view';
         $this->storage->saveValue($ro, 0);
-        $this->storage->saveDonut($ro->uri, new ResourceDonut(new DonutTemplate('template', []), null, false), null, ['direct']);
+        $this->storage->saveDonut($ro->uri, new ResourceDonut(new DonutTemplate('template', [], 200), null, false), null, ['direct']);
         $this->storage->saveDonutView($view, null, ['explicit']);
         $this->assertNotNull($this->storage->get($ro->uri));
         $this->assertNotNull($this->storage->getDonut($ro->uri));

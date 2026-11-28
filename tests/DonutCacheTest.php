@@ -37,7 +37,7 @@ class DonutCacheTest extends TestCase
     public function testGetState(): void
     {
         $headers = ['Content-Type' => 'application/xml;'];
-        $donut = new ResourceDonut(new DonutTemplate('cmt=' . ResourceDonut::placeholder('page://self/html/comment'), $headers), null, true);
+        $donut = new ResourceDonut(new DonutTemplate('cmt=' . ResourceDonut::placeholder('page://self/html/comment'), $headers, 200), null, true);
         $blog = $this->resource->get('page://self/html/blog-posting');
         $ro = $donut->refresh($this->resource, $blog, $this->dependencies($blog->uri));
         $this->assertInstanceOf(ResourceObject::class, $ro);
@@ -50,14 +50,14 @@ class DonutCacheTest extends TestCase
         $ro = $this->resource->get('page://self/html/comment');
         $view = $ro->toString();
         $ro->headers[Header::LAST_MODIFIED] = gmdate(Header::RFC7231, 1000);
-        $donut = (new ResourceDonut(new DonutTemplate('tmpl', []), null, true))->withContentState($ro);
+        $donut = (new ResourceDonut(new DonutTemplate('tmpl', [], 200), null, true))->withContentState($ro);
 
         // identical content carries over the recorded Last-Modified
         $this->assertSame(1000, $donut->getUnchangedLastModified($view));
         // changed content advances Last-Modified (null lets the caller use the current time)
         $this->assertNull($donut->getUnchangedLastModified('changed content'));
         // a donut without recorded content state (e.g. putDonut) never carries over
-        $this->assertNull((new ResourceDonut(new DonutTemplate('tmpl', []), null, false))->getUnchangedLastModified($view));
+        $this->assertNull((new ResourceDonut(new DonutTemplate('tmpl', [], 200), null, false))->getUnchangedLastModified($view));
     }
 
     public function testContentStateUpdateKeepsLastModifiedMovingForward(): void
@@ -65,7 +65,7 @@ class DonutCacheTest extends TestCase
         $ro = $this->resource->get('page://self/html/comment');
         $view = $ro->toString();
         $ro->headers[Header::LAST_MODIFIED] = gmdate(Header::RFC7231, 1000);
-        $donut = (new ResourceDonut(new DonutTemplate('tmpl', []), null, true))->withContentState($ro);
+        $donut = (new ResourceDonut(new DonutTemplate('tmpl', [], 200), null, true))->withContentState($ro);
 
         // A→B: the state recorded at refresh becomes the new comparison base
         $this->assertNull($donut->getUnchangedLastModified('changed content'));
@@ -85,7 +85,7 @@ class DonutCacheTest extends TestCase
         // for a positive value, so the entry is stored with no expiry and there is no
         // lifetime to carry. Recording time() here would report 0 remaining on the next
         // refresh and stop the content-state write of an entry that never expires.
-        $donut = (new ResourceDonut(new DonutTemplate('tmpl', []), null, true))->withStorageState(0, ['tag']);
+        $donut = (new ResourceDonut(new DonutTemplate('tmpl', [], 200), null, true))->withStorageState(0, ['tag']);
 
         $this->assertNull($donut->getRemainingStorageTtl());
         $this->assertSame(['tag'], $donut->getStorageTags());
@@ -93,7 +93,7 @@ class DonutCacheTest extends TestCase
 
     public function testStorageStatePreservesExplicitTtlAndTags(): void
     {
-        $donut = (new ResourceDonut(new DonutTemplate('tmpl', []), null, true))->withStorageState(100, ['original-tag']);
+        $donut = (new ResourceDonut(new DonutTemplate('tmpl', [], 200), null, true))->withStorageState(100, ['original-tag']);
         $remainingTtl = $donut->getRemainingStorageTtl();
 
         $this->assertNotNull($remainingTtl);
@@ -106,7 +106,7 @@ class DonutCacheTest extends TestCase
     {
         // A template entry whose recorded lifetime has just lapsed: the state must not be
         // re-saved with a fresh one, so the remaining time reads 0 rather than negative.
-        $donut = new ResourceDonut(new DonutTemplate('tmpl', []), null, true, 1000, 'hash', time() - 5, ['original-tag']);
+        $donut = new ResourceDonut(new DonutTemplate('tmpl', [], 200), null, true, 1000, 'hash', time() - 5, ['original-tag']);
 
         $this->assertSame(0, $donut->getRemainingStorageTtl());
     }

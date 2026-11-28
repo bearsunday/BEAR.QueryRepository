@@ -22,7 +22,7 @@ final readonly class DonutTemplate implements DonutCompositionInterface
     public function __construct(
         private string $template,
         private array $headers,
-        private int $code = 200,
+        private int $code,
     ) {
     }
 

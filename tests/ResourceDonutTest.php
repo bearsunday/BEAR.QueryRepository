@@ -49,7 +49,7 @@ class ResourceDonutTest extends TestCase
     public function testRefreshResolvesTwoPlaceholdersOnTheSameLine(): void
     {
         $ro = $this->resource->newInstance('page://self/html/blog-posting-donut');
-        $donut = new ResourceDonut(new DonutTemplate('<p>' . ResourceDonut::placeholder('page://self/html/comment') . ResourceDonut::placeholder('page://self/html/like') . '</p>', []), null, false);
+        $donut = new ResourceDonut(new DonutTemplate('<p>' . ResourceDonut::placeholder('page://self/html/comment') . ResourceDonut::placeholder('page://self/html/like') . '</p>', [], 200), null, false);
 
         $refreshed = $donut->refresh($this->resource, $ro, $this->dependencies($ro->uri));
 
@@ -61,7 +61,7 @@ class ResourceDonutTest extends TestCase
     public function testRefreshResolvesPlaceholdersOnSeparateLines(): void
     {
         $ro = $this->resource->newInstance('page://self/html/blog-posting-donut');
-        $donut = new ResourceDonut(new DonutTemplate('<p>' . ResourceDonut::placeholder('page://self/html/comment') . "</p>\n<p>" . ResourceDonut::placeholder('page://self/html/like') . '</p>', []), null, false);
+        $donut = new ResourceDonut(new DonutTemplate('<p>' . ResourceDonut::placeholder('page://self/html/comment') . "</p>\n<p>" . ResourceDonut::placeholder('page://self/html/like') . '</p>', [], 200), null, false);
 
         $refreshed = $donut->refresh($this->resource, $ro, $this->dependencies($ro->uri));
 
@@ -90,7 +90,7 @@ class ResourceDonutTest extends TestCase
     {
         $ro = $this->resource->newInstance('page://self/html/blog-posting-donut');
         $placeholder = ResourceDonut::placeholder('app://self/query-hole?' . http_build_query(['token' => $value]));
-        $donut = new ResourceDonut(new DonutTemplate('<p>' . $placeholder . '</p>', []), null, false);
+        $donut = new ResourceDonut(new DonutTemplate('<p>' . $placeholder . '</p>', [], 200), null, false);
 
         $refreshed = $donut->refresh($this->resource, $ro, $this->dependencies($ro->uri));
 
@@ -106,7 +106,7 @@ class ResourceDonutTest extends TestCase
     {
         $ro = $this->resource->newInstance('page://self/html/blog-posting-donut');
         $uri = 'app://self/query-hole?token=x';
-        $donut = new ResourceDonut(new DonutTemplate('<p>' . ResourceDonut::placeholder($uri) . '</p>', []), null, false);
+        $donut = new ResourceDonut(new DonutTemplate('<p>' . ResourceDonut::placeholder($uri) . '</p>', [], 200), null, false);
         $throwingResource = new class implements ResourceInterface {
             public function newInstance($uri): ResourceObject
             {
@@ -280,12 +280,7 @@ class ResourceDonutTest extends TestCase
         }
     }
 
-    /**
-     * The render must not be disturbed when nothing throws - `$ro->toString()` behaves
-     * exactly like the magic cast it replaced for the success path, only diverging on a
-     * Throwable.
-     */
-    public function testCreateStillStoresTheTemplateWhenNothingThrows(): void
+    public function testCreateLeavesTheRenderedViewOnTheResponse(): void
     {
         $ro = $this->resource->newInstance('page://self/html/plain-donut-hole');
         $ro->body = ['value' => 'plain'];
@@ -307,7 +302,7 @@ class ResourceDonutTest extends TestCase
     {
         $ro = $this->resource->newInstance('page://self/html/blog-posting-donut');
         $uri = 'app://self/throwing-hole';
-        $donut = new ResourceDonut(new DonutTemplate('<p>' . ResourceDonut::placeholder($uri) . '</p>', []), null, false);
+        $donut = new ResourceDonut(new DonutTemplate('<p>' . ResourceDonut::placeholder($uri) . '</p>', [], 200), null, false);
 
         try {
             $donut->refresh($this->resource, $ro, $this->dependencies($ro->uri));

@@ -31,7 +31,7 @@ final readonly class DonutBody implements DonutCompositionInterface
     ) {
     }
 
-    /** The renderer reads the stored headers and code; the code is set again in case it changed them */
+    /** The renderer reads the stored headers and code; the code is set again in case the renderer changed it */
     #[Override]
     public function recompose(ResourceInterface $resource, ResourceObject $ro, Dependencies $dependencies): void
     {

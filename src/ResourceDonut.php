@@ -45,7 +45,7 @@ final readonly class ResourceDonut
     }
 
     /**
-     * @param int|null     $sMaxAge      CDN lifetime and stored lifetime of the page view; unused by a template-only donut
+     * @param int|null     $sMaxAge      CDN lifetime and stored lifetime of the page view; unused when $isPage is false
      * @param int|null     $lastModified Time when the composed content last actually changed
      * @param list<string> $storageTags  Invalidation tags of the donut template entry, without the application key the storage adds
      */
