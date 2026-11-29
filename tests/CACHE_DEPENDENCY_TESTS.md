@@ -107,7 +107,7 @@ invalidateTags([uriTag('page://self/html/blog-posting')]) → BlogPosting invali
 
 ### Row Dependencies (`#[DependsOn]`)
 
-A declaration on `onGet()` expands once per row under its `key`, from the rows alone for a variable any row holds, and otherwise from the body's top level, then the call's arguments; without `key`, from the top level, as `#[Link]` does, then the arguments, and a list under an exploded query variable names one URI per element. A value that cannot expand is read past. A write to a declared URI invalidates the resource and every page that embeds it.
+A declaration on `onGet()` expands once per row under its `key`, from the rows alone for a variable any row holds, and otherwise from the body's top level, then the call's arguments; rows that hold none of its variables fail it. Without `key`, it expands from the top level, as `#[Link]` does, then the arguments, and a list under an exploded query variable names one URI per element. A value that cannot expand is read past. A write to a declared URI invalidates the resource and every page that embeds it.
 
 ```text
 RowList body['articles'] = [['id' => 1, ...], ['id' => 2, ...]], #[DependsOn('item?id={id}', key: 'articles')] → tags item?id=1, 2
