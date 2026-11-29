@@ -66,7 +66,7 @@ final readonly class ResourceDonut
         try {
             $this->composition->recompose($resource, $ro, $dependencies);
 
-            // The stored headers lack the group tag; add the stored tags.
+            // The stored headers lack the group tag
             (new TagSet($this->getStorageTags()))->addTo($ro);
 
             $dependencies->addTo($ro);
