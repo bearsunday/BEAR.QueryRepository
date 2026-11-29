@@ -370,7 +370,8 @@ class DependsOnTest extends TestCase
     {
         $uri = 'app://self/rows/row-fallback?channelId=c2';
         $keys = $this->keys($this->resource->get($uri));
-        $this->assertSame(1, array_count_values($keys)[$this->tag('app://self/rows/taxonomy?ulid=c1')] ?? 0);
+        $this->assertContains($this->tag('app://self/rows/article?ulid=c1-1'), $keys);
+        $this->assertContains($this->tag('app://self/rows/article?ulid=c1-2'), $keys);
         $this->assertContains($this->tag('app://self/rows/article?ulid=c2-1'), $keys);
         $this->assertContains($this->tag('app://self/rows/article?ulid=c2-2'), $keys);
 
@@ -496,7 +497,8 @@ class DependsOnTest extends TestCase
         return [
             'variable not an onGet() parameter' => ['app://self/rows/not-parameter?channelId=c1', 'app://self/rows/not-parameter?channelId=c1 onGet()', "'ulid' is not an onGet() parameter"],
             'variable whose only value is an array' => ['app://self/rows/nested-only', 'app://self/rows/nested-only onGet()', "'user' is array"],
-            'variable in neither the rows, the top level nor the arguments' => ['app://self/rows/row-missing', 'app://self/rows/row-missing onGet()', "'ulid' is not an onGet() parameter"],
+            'variable no row holds, nor the top level or the arguments' => ['app://self/rows/row-missing', 'app://self/rows/row-missing onGet()', "no row under 'articles' holds 'ulid'"],
+            'variable no row holds, beside an argument of the same name' => ['app://self/rows/renamed-column?id=7', 'app://self/rows/renamed-column?id=7 onGet()', "no row under 'articles' holds 'id'"],
             'variable bound by #[ResourceParam]' => ['app://self/rows/resource-param-bound', 'app://self/rows/resource-param-bound onGet()', "'channelId' is bound by #[ResourceParam]"],
             'variable bound by #[ResourceParam] and also in the query' => ['app://self/rows/resource-param-bound?channelId=c1', 'app://self/rows/resource-param-bound?channelId=c1 onGet()', "'channelId' is bound by #[ResourceParam]"],
             'variable bound by a method-level #[ResourceParam]' => ['app://self/rows/method-resource-param-bound', 'app://self/rows/method-resource-param-bound onGet()', "'channelId' is bound by #[ResourceParam]"],

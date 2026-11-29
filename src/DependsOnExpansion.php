@@ -15,6 +15,7 @@ use function array_key_exists;
 use function array_map;
 use function array_merge;
 use function get_debug_type;
+use function implode;
 use function in_array;
 use function is_array;
 use function is_scalar;
@@ -48,7 +49,8 @@ final readonly class DependsOnExpansion
     /**
      * Each variable is read from the row, then the body's top level, then the arguments, past a value that cannot expand; with
      * `key`, one any row holds is read from the rows alone: {@see DependsOn}. A row that lacks a variable is skipped, and the
-     * declaration fails when every row does. Without a row, the top level and the arguments name a URI, or none when they cannot.
+     * declaration fails when every row does, or when its rows hold none of its variables. Without a row, the top level and the
+     * arguments name a URI, or none when they cannot.
      *
      * @param list<array<array-key, mixed>> $rows
      *
@@ -70,6 +72,8 @@ final readonly class DependsOnExpansion
             return $named ? $this->uriTemplates->tags($this->uriTag, $template, $fallback) : [];
         }
 
+        $this->throwUnlessRowsHoldAVariable($dependsOn, $variables, $carried);
+
         $tags = [];
         $missing = '';
         $expanded = false;
@@ -86,10 +90,28 @@ final readonly class DependsOnExpansion
         }
 
         if (! $expanded) {
-            throw new DependsOnNotExpandable($this->source, sprintf("#[DependsOn(uri: '%s')]", $template), $missing);
+            throw new DependsOnNotExpandable($this->source, $this->declaration($template), $missing);
         }
 
         return $tags;
+    }
+
+    /**
+     * @param list<string>         $variables
+     * @param array<string, mixed> $carried   the values the rows hold
+     */
+    private function throwUnlessRowsHoldAVariable(DependsOn $dependsOn, array $variables, array $carried): void
+    {
+        if ($dependsOn->key === null || $variables === [] || $carried !== []) {
+            return;
+        }
+
+        throw new DependsOnNotExpandable($this->source, $this->declaration($dependsOn->uri), sprintf("no row under '%s' holds '%s'", $dependsOn->key, implode("' or '", $variables)));
+    }
+
+    private function declaration(string $template): string
+    {
+        return sprintf("#[DependsOn(uri: '%s')]", $template);
     }
 
     /**

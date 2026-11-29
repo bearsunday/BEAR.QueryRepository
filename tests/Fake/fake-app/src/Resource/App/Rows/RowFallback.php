@@ -12,7 +12,7 @@ use BEAR\Resource\ResourceObject;
 #[Cacheable]
 class RowFallback extends ResourceObject
 {
-    #[DependsOn(uri: 'app://self/rows/taxonomy?ulid={channelUlid}', key: 'articles')]
+    #[DependsOn(uri: 'app://self/rows/article?ulid={channelUlid}-{id}', key: 'articles')]
     #[DependsOn(uri: 'app://self/rows/article?ulid={channelId}-{id}', key: 'articles')]
     public function onGet(string $channelId): static
     {
