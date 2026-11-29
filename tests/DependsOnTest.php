@@ -499,6 +499,8 @@ class DependsOnTest extends TestCase
             'variable whose only value is an array' => ['app://self/rows/nested-only', 'app://self/rows/nested-only onGet()', "'user' is array"],
             'variable no row holds, nor the top level or the arguments' => ['app://self/rows/row-missing', 'app://self/rows/row-missing onGet()', "no row under 'articles' holds 'ulid'"],
             'variable no row holds, beside an argument of the same name' => ['app://self/rows/renamed-column?id=7', 'app://self/rows/renamed-column?id=7 onGet()', "no row under 'articles' holds 'id'"],
+            'variable the rows hold only as an array, beside an argument of the same name' => ['app://self/rows/renamed-column?id=7&shape=nested', 'app://self/rows/renamed-column?id=7&shape=nested onGet()', "'id' is array"],
+            'variables no row holds, one of them an argument' => ['app://self/rows/row-missing-pair?channelId=c1', 'app://self/rows/row-missing-pair?channelId=c1 onGet()', "no row under 'articles' holds 'channelId' or 'ulid'"],
             'variable bound by #[ResourceParam]' => ['app://self/rows/resource-param-bound', 'app://self/rows/resource-param-bound onGet()', "'channelId' is bound by #[ResourceParam]"],
             'variable bound by #[ResourceParam] and also in the query' => ['app://self/rows/resource-param-bound?channelId=c1', 'app://self/rows/resource-param-bound?channelId=c1 onGet()', "'channelId' is bound by #[ResourceParam]"],
             'variable bound by a method-level #[ResourceParam]' => ['app://self/rows/method-resource-param-bound', 'app://self/rows/method-resource-param-bound onGet()', "'channelId' is bound by #[ResourceParam]"],
