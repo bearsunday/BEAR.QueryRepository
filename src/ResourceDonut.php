@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use ArrayAccess;
 use BEAR\QueryRepository\Exception\CacheStoreException;
 use BEAR\Resource\AbstractRequest;
 use BEAR\Resource\Request;
@@ -16,8 +17,6 @@ use function hash;
 use function is_array;
 use function is_iterable;
 use function max;
-use function preg_replace_callback;
-use function rawurldecode;
 use function rawurlencode;
 use function serialize;
 use function sprintf;
@@ -29,13 +28,13 @@ use function time;
  *
  * @internal
  */
-final class ResourceDonut
+final readonly class ResourceDonut
 {
     // The reference is rawurlencode()'d: percent-encoding leaves no '&', '<', '>', '"' or '\'' for an HTML renderer's
     // autoescaping to change, so the placeholder reads the same echoed raw or through Twig's `{{ hole }}`
     private const FORMAT = '[le2:%s]';
 
-    private const URI_REGEX = '/\[le2:([^\]]+)]/';
+    public const URI_REGEX = '/\[le2:([^\]]+)]/';
 
     /**
      * Build the placeholder DonutRequest::__toString() embeds and DonutRenderer matches
@@ -46,106 +45,34 @@ final class ResourceDonut
     }
 
     /**
-     * @param array<string, string>        $headers
-     * @param int|null                     $sMaxAge      CDN lifetime and stored lifetime of the page view; unused by a template-only donut
-     * @param int|null                     $lastModified Time when the composed content last actually changed
-     * @param list<string>                 $storageTags  Invalidation tags of the donut template entry, without the application key the storage adds
-     * @param int                          $code         Status code the page was stored with
-     * @param array<array-key, mixed>|null $body         The body the page returned, each embedded request null, when its renderer prints no placeholder; null when the template holds the page
-     * @param array<array-key, string>     $embeds       toUri() of each request embedded in the body, by its key
-     *
-     * @SuppressWarnings("PHPMD.ExcessiveParameterList")
+     * @param int|null     $sMaxAge      CDN lifetime and stored lifetime of the page view; unused when $isPage is false
+     * @param int|null     $lastModified Time when the composed content last actually changed
+     * @param list<string> $storageTags  Invalidation tags of the donut template entry, without the application key the storage adds
      */
     public function __construct(
-        private readonly string $template,
-        private readonly array $headers,
-        public readonly int|null $sMaxAge,
-        public readonly bool $isPage,
-        private readonly int|null $lastModified = null,
-        private readonly string|null $contentHash = null,
-        private readonly int|null $templateExpiresAt = null,
-        private readonly array $storageTags = [],
-        private readonly int $code = 200,
-        private readonly array|null $body = null,
-        private readonly array $embeds = [],
+        private DonutCompositionInterface $composition,
+        public int|null $sMaxAge,
+        public bool $isPage,
+        private int|null $lastModified = null,
+        private string|null $contentHash = null,
+        private int|null $templateExpiresAt = null,
+        private array $storageTags = [],
     ) {
     }
 
     /** Answers the page again from what was stored. Whatever fails on the way degrades the hit to a fresh run of the page. */
-    public function refresh(ResourceInterface $resource, ResourceObject $ro, Dependencies $etags): ResourceObject
+    public function refresh(ResourceInterface $resource, ResourceObject $ro, Dependencies $dependencies): ResourceObject
     {
         try {
-            if ($this->body === null) {
-                $view = $this->compose($resource, $etags);
-                $ro->headers = $this->headers;
-                $ro->view = $view;
-            }
+            $this->composition->recompose($resource, $ro, $dependencies);
 
-            if ($this->body !== null) {
-                $this->renderBody($this->body, $resource, $ro, $etags);
-            }
-
-            $ro->code = $this->code;
-
-            // $this->headers lacks the group tag; add the stored tags.
+            // The stored headers lack the group tag
             (new TagSet($this->getStorageTags()))->addTo($ro);
 
-            $etags->addTo($ro);
+            $dependencies->addTo($ro);
         } catch (Throwable $e) {
             throw new CacheStoreException(previous: $e);
         }
-
-        return $ro;
-    }
-
-    /** The template with the view of each embedded request, read again, in its place */
-    private function compose(ResourceInterface $resource, Dependencies $etags): string|null
-    {
-        return preg_replace_callback(self::URI_REGEX, static function (array $matches) use ($resource, $etags): string {
-            $reference = rawurldecode($matches[1]);
-            // toString(), not (string): the cast turns a render failure into '', which would be served
-            $ro = $resource->get($reference);
-            $ro->toString();
-            $etags->hole($ro);
-
-            return (string) $ro->view;
-        }, $this->template);
-    }
-
-    /**
-     * Renders the stored body with the page's own renderer, its embedded requests put back
-     *
-     * @param array<array-key, mixed> $body
-     */
-    private function renderBody(array $body, ResourceInterface $resource, ResourceObject $ro, Dependencies $etags): void
-    {
-        $requests = [];
-        foreach ($this->embeds as $key => $reference) {
-            $request = $resource->uri($reference);
-            assert($request instanceof AbstractRequest);
-            $requests[] = $body[$key] = $request;
-        }
-
-        $ro->body = $body;
-        $ro->headers = $this->headers;
-        $ro->code = $this->code;
-        $ro->view = null;
-        $ro->toString();
-        foreach ($requests as $request) {
-            // After rendering: what a request passes up from the requests it embeds itself is known once those have run
-            $etags->hole(DonutRequest::resultOf($request));
-        }
-    }
-
-    public function render(ResourceObject $ro, DonutRendererInterface $storage): ResourceObject
-    {
-        // A page stored as its body was rendered when the donut was created
-        if ($this->body !== null) {
-            return $ro;
-        }
-
-        $view = $storage->render($this->template);
-        $ro->view = $view;
 
         return $ro;
     }
@@ -179,17 +106,13 @@ final class ResourceDonut
         }
 
         return new self(
-            $this->template,
-            $this->headers,
+            $this->composition,
             $this->sMaxAge,
             $this->isPage,
             $lastModified,
             $this->hashContent((string) $ro->view),
             $this->templateExpiresAt,
             $this->storageTags,
-            $this->code,
-            $this->body,
-            $this->embeds,
         );
     }
 
@@ -201,17 +124,13 @@ final class ResourceDonut
     public function withStorageState(int|null $ttl, array $tags): self
     {
         return new self(
-            $this->template,
-            $this->headers,
+            $this->composition,
             $this->sMaxAge,
             $this->isPage,
             $this->lastModified,
             $this->contentHash,
             $ttl !== null && $ttl > 0 ? time() + $ttl : null,
             $tags,
-            $this->code,
-            $this->body,
-            $this->embeds,
         );
     }
 
@@ -238,35 +157,67 @@ final class ResourceDonut
      * Renders via `toString()`, not `(string) $ro`, which swallows a render failure into
      * an `E_USER_WARNING` and `''` - that would store an empty template for every later visitor.
      */
-    public static function create(ResourceObject $ro, DonutRendererInterface $storage, Dependencies $etags, int|null $sMaxAge, bool $isPage): self
+    public static function create(ResourceObject $ro, DonutRendererInterface $storage, Dependencies $dependencies, int|null $sMaxAge, bool $isPage): self
     {
         // A resource with nothing to return leaves its body null - a 204 typically does, while
         // an #[Embed] would have made it an array - and a null body holds no embedded request
         // to wrap. It is composed as an empty one rather than refused.
         assert(is_iterable($ro->body) || $ro->body === null);
-        $embeds = [];
-        if (is_iterable($ro->body)) {
-            /**
-             * @var array-key $key
-             * @var mixed     $maybeRequest
-             */
-            foreach ($ro->body as $key => &$maybeRequest) {
-                if ($maybeRequest instanceof AbstractRequest) {
-                    $maybeRequest = $embeds[$key] = new DonutRequest($maybeRequest, $storage, $etags);
-                }
-            }
+        $embeds = self::wrapEmbeds($ro, $storage, $dependencies);
+        try {
+            $donutTemplate = $ro->toString();
+        } catch (Throwable $e) {
+            self::restoreEmbeds($ro, $embeds);
 
-            unset($maybeRequest);
+            throw $e;
         }
 
-        $donutTemplate = $ro->toString();
         foreach ($embeds as $embed) {
             if ($embed->isEncoded && is_array($ro->body)) {
-                return self::ofBody($ro, $embeds, $etags, $sMaxAge, $isPage);
+                return self::ofBody($ro, $embeds, $dependencies, $sMaxAge, $isPage);
             }
         }
 
-        return new self($donutTemplate, $ro->headers, $sMaxAge, $isPage, code: $ro->code);
+        $ro->view = $storage->render($donutTemplate);
+
+        return new self(new DonutTemplate($donutTemplate, $ro->headers, $ro->code), $sMaxAge, $isPage);
+    }
+
+    /** @return array<array-key, DonutRequest> */
+    private static function wrapEmbeds(ResourceObject $ro, DonutRendererInterface $storage, Dependencies $dependencies): array
+    {
+        if (! is_iterable($ro->body)) {
+            return [];
+        }
+
+        $embeds = [];
+        /**
+         * @var array-key $key
+         * @var mixed     $maybeRequest
+         */
+        foreach ($ro->body as $key => &$maybeRequest) {
+            if ($maybeRequest instanceof DonutRequest) {
+                $maybeRequest = $maybeRequest->request;
+            }
+
+            if ($maybeRequest instanceof AbstractRequest) {
+                $maybeRequest = $embeds[$key] = new DonutRequest($maybeRequest, $storage, $dependencies);
+            }
+        }
+
+        unset($maybeRequest);
+
+        return $embeds;
+    }
+
+    /** @param array<array-key, DonutRequest> $embeds */
+    private static function restoreEmbeds(ResourceObject $ro, array $embeds): void
+    {
+        if (is_array($ro->body) || $ro->body instanceof ArrayAccess) {
+            foreach ($embeds as $key => $embed) {
+                $ro->body[$key] = $embed->request;
+            }
+        }
     }
 
     /**
@@ -275,7 +226,7 @@ final class ResourceDonut
      *
      * @param array<array-key, DonutRequest> $embeds
      */
-    private static function ofBody(ResourceObject $ro, array $embeds, Dependencies $etags, int|null $sMaxAge, bool $isPage): self
+    private static function ofBody(ResourceObject $ro, array $embeds, Dependencies $dependencies, int|null $sMaxAge, bool $isPage): self
     {
         assert(is_array($ro->body));
         $body = $ro->body;
@@ -301,9 +252,9 @@ final class ResourceDonut
         $ro->toString();
         foreach ($embeds as $key => $embed) {
             // After rendering: what a request passes up from the requests it embeds itself is known once those have run
-            $etags->hole($invoked[$key] ?? DonutRequest::resultOf($embed->request));
+            $dependencies->hole($invoked[$key] ?? DonutRequest::resultOf($embed->request));
         }
 
-        return new self('', $ro->headers, $sMaxAge, $isPage, code: $ro->code, body: $body, embeds: $references);
+        return new self(new DonutBody($body, $references, $ro->headers, $ro->code), $sMaxAge, $isPage);
     }
 }

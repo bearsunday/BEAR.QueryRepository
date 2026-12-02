@@ -14,7 +14,9 @@ use function array_is_list;
 use function array_key_exists;
 use function array_map;
 use function array_merge;
+use function array_unique;
 use function get_debug_type;
+use function implode;
 use function in_array;
 use function is_array;
 use function is_scalar;
@@ -36,7 +38,7 @@ final readonly class DependsOnExpansion
      */
     public function __construct(
         private UriTagInterface $uriTag,
-        private DependsOnTemplates $templates,
+        private UriTemplates $uriTemplates,
         private string $source,
         private array $top,
         private array $arguments,
@@ -48,7 +50,8 @@ final readonly class DependsOnExpansion
     /**
      * Each variable is read from the row, then the body's top level, then the arguments, past a value that cannot expand; with
      * `key`, one any row holds is read from the rows alone: {@see DependsOn}. A row that lacks a variable is skipped, and the
-     * declaration fails when every row does. Without a row, the top level and the arguments name a URI, or none when they cannot.
+     * declaration fails when every row does, or, with `key`, when its rows hold none of its variables. Without a row, the top
+     * level and the arguments name a URI, or none when they cannot.
      *
      * @param list<array<array-key, mixed>> $rows
      *
@@ -57,8 +60,8 @@ final readonly class DependsOnExpansion
     public function tags(DependsOn $dependsOn, array $rows): array
     {
         $template = $dependsOn->uri;
-        $variables = $this->templates->variables($template);
-        $exploded = $this->templates->explodedQueryNames($template);
+        $variables = $this->uriTemplates->variables($template);
+        $exploded = $this->uriTemplates->explodedQueryNames($template);
         $fromRows = array_map(fn (array $row): array => $this->expandable($variables, $exploded, $row), $rows);
         $carried = $dependsOn->key === null ? [] : array_merge(...$fromRows);
         $outside = array_diff_key($this->top, $carried);
@@ -67,8 +70,10 @@ final readonly class DependsOnExpansion
         if ($rows === []) {
             $named = $dependsOn->key === null && $this->missing($variables, $fallback, $outside + $given) === null;
 
-            return $named ? $this->templates->tags($this->uriTag, $template, $fallback) : [];
+            return $named ? $this->uriTemplates->tags($this->uriTag, $template, $fallback) : [];
         }
+
+        $this->throwUnlessRowsHoldAVariable($dependsOn, $variables, $carried, $rows);
 
         $tags = [];
         $missing = '';
@@ -82,14 +87,50 @@ final readonly class DependsOnExpansion
             }
 
             $expanded = true;
-            $tags = [...$tags, ...$this->templates->tags($this->uriTag, $template, $values)];
+            $tags = [...$tags, ...$this->uriTemplates->tags($this->uriTag, $template, $values)];
         }
 
         if (! $expanded) {
-            throw new DependsOnNotExpandable($this->source, $this->templates->declaration($template), $missing);
+            throw new DependsOnNotExpandable($this->source, $this->declaration($template), $missing);
         }
 
         return $tags;
+    }
+
+    /**
+     * @param list<string>                  $variables
+     * @param array<string, mixed>          $carried   the values the rows hold that can expand
+     * @param list<array<array-key, mixed>> $rows
+     */
+    private function throwUnlessRowsHoldAVariable(DependsOn $dependsOn, array $variables, array $carried, array $rows): void
+    {
+        if ($dependsOn->key === null || $variables === [] || $carried !== []) {
+            return;
+        }
+
+        throw new DependsOnNotExpandable($this->source, $this->declaration($dependsOn->uri), $this->notInRows($dependsOn->key, $variables, $rows));
+    }
+
+    /**
+     * @param list<string>                  $variables
+     * @param list<array<array-key, mixed>> $rows
+     */
+    private function notInRows(string $key, array $variables, array $rows): string
+    {
+        foreach ($variables as $variable) {
+            foreach ($rows as $row) {
+                if (array_key_exists($variable, $row)) {
+                    return sprintf("'%s' is %s", $variable, get_debug_type($row[$variable]));
+                }
+            }
+        }
+
+        return sprintf("no row under '%s' holds '%s'", $key, implode("' or '", array_unique($variables)));
+    }
+
+    private function declaration(string $template): string
+    {
+        return sprintf("#[DependsOn(uri: '%s')]", $template);
     }
 
     /**
