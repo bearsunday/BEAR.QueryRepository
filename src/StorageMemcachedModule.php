@@ -37,7 +37,7 @@ final class StorageMemcachedModule extends AbstractModule
         $this->bind(LoggerInterface::class)->annotatedWith('poolError')->to(PoolErrorLogger::class);
         $this->bind(AdapterInterface::class)->annotatedWith(ResourceObjectPool::class)->toConstructor(
             MemcachedAdapter::class,
-            [],
+            ['namespace' => CacheNamespace::class],
             // Memcached swallows backend failures the same way Redis does: without the cache log
             // in the adapter's hands, a store that is down is a run of ordinary misses.
             (new InjectionPoints())->addMethod('setLogger', 'poolError'),
@@ -48,7 +48,6 @@ final class StorageMemcachedModule extends AbstractModule
             [
                 'itemsPool' => ResourceObjectPool::class,
                 'tagsPool' => TagsPool::class,
-                'namespace' => CacheNamespace::class,
             ],
             (new InjectionPoints())->addMethod('setLogger', 'poolError'),
         );
