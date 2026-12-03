@@ -9,7 +9,6 @@ use BEAR\RepositoryModule\Annotation\MarshallerOptions;
 use BEAR\RepositoryModule\Annotation\RedisDsn;
 use BEAR\RepositoryModule\Annotation\RedisDsnOptions;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
-use BEAR\RepositoryModule\Annotation\TagsPool;
 use Override;
 use Psr\Log\LoggerInterface;
 use Ray\Di\AbstractModule;
@@ -35,6 +34,13 @@ final class StorageRedisDsnModule extends AbstractModule
      */
     private const UNSET_LIFETIME = 8_640_000;
     private const TAG_LIFETIME = 31_536_000;
+
+    /**
+     * The pools under the tag-aware adapter have names of their own: `ProdQueryRepositoryModule` binds
+     * `ResourceObjectPool` to the local cache, and a prod context applied over the app module wins.
+     */
+    private const ITEMS_POOL = 'redisItemsPool';
+    private const TAGS_POOL = 'redisTagsPool';
 
     /**
      * Redis configuration DSN
@@ -90,7 +96,7 @@ final class StorageRedisDsnModule extends AbstractModule
         // The adapters report backend failures to a PSR-3 logger instead of throwing, so the
         // cache log is given to them: without this a store that is down looks like a cold one.
         // Singleton: entries and tags share one adapter, so a process opens one connection.
-        $this->bind(AdapterInterface::class)->annotatedWith(ResourceObjectPool::class)->toConstructor(
+        $this->bind(AdapterInterface::class)->annotatedWith(self::ITEMS_POOL)->toConstructor(
             RedisAdapter::class,
             [
                 'redis' => 'redis',
@@ -100,13 +106,16 @@ final class StorageRedisDsnModule extends AbstractModule
             ],
             (new InjectionPoints())->addMethod('setLogger', 'poolError'),
         )->in(Scope::SINGLETON);
-        $this->bind(AdapterInterface::class)->annotatedWith(TagsPool::class)->to(ExpiringTags::class);
+        $this->bind(AdapterInterface::class)->annotatedWith(self::TAGS_POOL)->toConstructor(
+            ExpiringTags::class,
+            ['pool' => self::ITEMS_POOL, 'lifetime' => 'tagLifetime'],
+        );
         // knownTagVersionsTtl 0: a purge by one worker is seen by the next read of every other worker.
         $this->bind(TagAwareAdapterInterface::class)->annotatedWith(ResourceObjectPool::class)->toConstructor(
             TagAwareAdapter::class,
             [
-                'itemsPool' => ResourceObjectPool::class,
-                'tagsPool' => TagsPool::class,
+                'itemsPool' => self::ITEMS_POOL,
+                'tagsPool' => self::TAGS_POOL,
                 'knownTagVersionsTtl' => 'knownTagVersionsTtl',
             ],
             (new InjectionPoints())->addMethod('setLogger', 'poolError'),

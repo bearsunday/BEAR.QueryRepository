@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
-use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use Override;
 use Psr\Cache\CacheItemInterface;
-use Ray\Di\Di\Named;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
 use Symfony\Component\Cache\CacheItem;
 
@@ -19,9 +17,7 @@ use Symfony\Component\Cache\CacheItem;
 final readonly class ExpiringTags implements AdapterInterface
 {
     public function __construct(
-        #[ResourceObjectPool]
         private AdapterInterface $pool,
-        #[Named('tagLifetime')]
         private int $lifetime,
     ) {
     }

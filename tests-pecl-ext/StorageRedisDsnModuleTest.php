@@ -107,6 +107,19 @@ class StorageRedisDsnModuleTest extends TestCase
         $this->assertSame(1, $connections() - $before);
     }
 
+    public function testAProdContextKeepsEntriesAndTagsOnRedis(): void
+    {
+        $redis = $this->redis();
+        $redis->del($redis->keys('*prod-probe*'));
+        $app = new QueryRepositoryModule();
+        $app->override(new StorageRedisDsnModule('redis://localhost:6379'));
+        $pool = (new Injector(new ProdQueryRepositoryModule($app), __DIR__ . '/tmp'))->getInstance(TagAwareAdapterInterface::class, ResourceObjectPool::class);
+
+        $this->assertTrue($pool->save($pool->getItem('prod-probe-entry')->set('value')->tag(['prod-probe-tag'])));
+
+        $this->assertCount(2, $redis->keys('*prod-probe*'), 'the entry and its tag version');
+    }
+
     private function pool(): TagAwareAdapterInterface
     {
         $module = new QueryRepositoryModule();
