@@ -111,6 +111,11 @@ class PoolErrorLogTest extends TestCase
         $this->assertSame('%00tags%00ro-x', $this->loggedKey(['keys' => ["\0tags\0ro-x"]]));
     }
 
+    public function testAKeyThatIsNotAStringIsLoggedEmpty(): void
+    {
+        $this->assertSame('', $this->loggedKey(['key' => 42]));
+    }
+
     /** @param array<string, mixed> $context */
     private function loggedKey(array $context): mixed
     {
