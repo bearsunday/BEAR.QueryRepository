@@ -6,11 +6,14 @@ namespace BEAR\QueryRepository;
 
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\AdapterInterface;
+use Memcached;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
+use Ray\Di\AbstractModule;
 use Ray\Di\Injector;
 use Ray\PsrCacheModule\Annotation\Shared;
 use Ray\PsrCacheModule\MemcachedAdapter;
+use Ray\PsrCacheModule\MemcachedProvider;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
 
@@ -53,6 +56,24 @@ class StorageMemcachedModuleTest extends TestCase
         $etagPool = $injector->getInstance(\Symfony\Component\Cache\Adapter\AdapterInterface::class, ResourceObjectPool::class);
         $this->assertInstanceOf(MemcachedAdapter::class, $roPool);
         $this->assertInstanceOf(MemcachedAdapter::class, $etagPool);
+    }
+
+    public function testResourceObjectPoolClientKeepsTheOptionsOfTheBoundMemcachedProvider(): void
+    {
+        $module = new QueryRepositoryModule();
+        $module->override(new StorageMemcachedModule(self::MEMCACHED_DEFAULT_SERVER));
+        $module->override(new class extends AbstractModule {
+            protected function configure(): void
+            {
+                $this->bind(MemcachedProvider::class)->to(FakeKeyPrefixMemcachedProvider::class);
+            }
+        });
+        $provider = (new Injector($module, __DIR__ . '/tmp'))->getInstance(MemcachedProvider::class, ResourceObjectPool::class);
+        $this->assertInstanceOf(MemcachedProvider::class, $provider);
+        $memcached = $provider->get();
+
+        $this->assertSame(FakeKeyPrefixMemcachedProvider::KEY_PREFIX, $memcached->getOption(Memcached::OPT_PREFIX_KEY));
+        $this->assertSame(1, $memcached->getOption(Memcached::OPT_BINARY_PROTOCOL));
     }
 
     public function testEntryStoredUnderPreviousCacheVersionIsNotRead(): void
