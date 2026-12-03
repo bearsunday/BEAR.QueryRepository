@@ -66,6 +66,19 @@ class StorageMemcachedModuleTest extends TestCase
         $this->assertFalse($this->resourceObjectPool($servers, 'next')->getItem($key)->isHit());
     }
 
+    public function testTaggedEntryIsReadByAnotherInjectorUntilItsTagIsInvalidated(): void
+    {
+        $servers = $this->memcachedServer();
+        $key = 'entry-' . bin2hex(random_bytes(8));
+        $tag = 'tag-' . bin2hex(random_bytes(8));
+        $writer = $this->resourceObjectPool($servers, 'current');
+        $writer->save($writer->getItem($key)->set('stored')->tag($tag)->expiresAfter(self::ENTRY_LIFETIME_SECONDS));
+
+        $this->assertTrue($this->resourceObjectPool($servers, 'current')->getItem($key)->isHit());
+        $this->resourceObjectPool($servers, 'current')->invalidateTags([$tag]);
+        $this->assertFalse($this->resourceObjectPool($servers, 'current')->getItem($key)->isHit());
+    }
+
     private function memcachedServer(): string
     {
         $server = getenv('MEMCACHED_SERVER');
