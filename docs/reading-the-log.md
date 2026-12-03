@@ -227,8 +227,8 @@ means the entry expires, and says who decided.
 
 **`requestedTtl` is what was asked for, not what the store did.** `0`/`null` means this package set no
 expiry, so the entry is meant to live until an invalidation reaches it — but the backend decides
-whether that is possible. `symfony/cache`'s `RedisTagAwareAdapter` gives an unexpiring tagged entry
-8640000 seconds (100 days), because Redis cannot expire tag sets. The effective lifetime is a
+whether that is possible. `StorageRedisDsnModule` gives an entry saved without a lifetime
+8640000 seconds (100 days), so that a `volatile-*` Redis can evict it. The effective lifetime is a
 property of the deployment, and the store is where to read it: `TTL <key>` on Redis.
 
 **A command annotation reaches a URI, not a tag.** `#[Refresh]` and `#[Purge]` carry a URI, so a
