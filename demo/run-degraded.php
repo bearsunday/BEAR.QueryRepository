@@ -51,7 +51,6 @@ declare(strict_types=1);
 
 use BEAR\QueryRepository\Cdn\AkamaiModule;
 use BEAR\QueryRepository\DonutRepositoryInterface;
-use BEAR\QueryRepository\Log\PoolErrorLogger;
 use BEAR\QueryRepository\FakeErrorCache;
 use BEAR\QueryRepository\FakeRefusingPool;
 use BEAR\QueryRepository\FakeThrowingPurger;
@@ -59,6 +58,7 @@ use BEAR\QueryRepository\ModuleFactory;
 use BEAR\QueryRepository\PurgerInterface;
 use BEAR\QueryRepository\QueryRepositoryInterface;
 use BEAR\QueryRepository\ResourceStorageInterface;
+use BEAR\QueryRepository\StorageRedisDsnModule;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\ResourceInterface;
@@ -66,13 +66,9 @@ use BEAR\Resource\Uri;
 use Koriym\SemanticLogger\LogJson;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Madapaja\TwigModule\TwigModule;
-use Psr\Log\LoggerInterface;
-use Ray\Di\InjectionPoints;
 use Ray\Di\AbstractModule;
 use Ray\Di\Injector;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
-use Symfony\Component\Cache\Adapter\RedisAdapter;
-use Symfony\Component\Cache\Adapter\RedisTagAwareAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
 
@@ -431,24 +427,9 @@ $report($logger->flush(), 'I. donut write through the repository API');
 // ------------------------------------------- J. the store is down, and says so
 // symfony/cache adapters do not throw: a store that cannot be reached answers a read as a miss
 // and a write as false, so session B's outage - an adapter that throws - is not what production
-// looks like. A real RedisAdapter pointed at a closed port is, and what makes it visible is the
-// PSR-3 logger the pool reports to.
-$injector = $newInjector(new class extends AbstractModule {
-    protected function configure(): void
-    {
-        $this->bind(LoggerInterface::class)->annotatedWith('poolError')->to(PoolErrorLogger::class);
-        $this->bind(TagAwareAdapterInterface::class)
-            ->annotatedWith(ResourceObjectPool::class)
-            ->toConstructor(
-                RedisTagAwareAdapter::class,
-                ['redis' => 'deadRedis'],
-                (new InjectionPoints())->addMethod('setLogger', 'poolError'),
-            );
-        // lazy=1: with ext-redis the default is an eager connect, and a boot-time throw is not
-        // the runtime outage this session demonstrates (Predis is lazy by default).
-        $this->bind()->annotatedWith('deadRedis')->toInstance(RedisAdapter::createConnection('redis://127.0.0.1:1?lazy=1'));
-    }
-});
+// looks like. StorageRedisDsnModule pointed at a closed port is, and what makes it visible is the
+// PSR-3 logger its pools report to.
+$injector = $newInjector(new StorageRedisDsnModule('redis://127.0.0.1:1'));
 $resource = $injector->getInstance(ResourceInterface::class);
 $logger = $injector->getInstance(SemanticLoggerInterface::class, CacheLog::class);
 

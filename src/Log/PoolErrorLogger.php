@@ -12,8 +12,13 @@ use Psr\Log\AbstractLogger;
 use Stringable;
 use Throwable;
 
+use function array_filter;
+use function implode;
 use function in_array;
+use function is_array;
 use function is_string;
+use function preg_replace_callback;
+use function rawurlencode;
 use function str_contains;
 
 /**
@@ -28,6 +33,7 @@ use function str_contains;
 final class PoolErrorLogger extends AbstractLogger
 {
     private const FAILED = ['error', 'critical', 'alert', 'emergency', 'warning'];
+    private const CONTROL_CHARACTER = '/[\x00-\x1F\x7F]/';
 
     public function __construct(
         #[CacheLog]
@@ -50,15 +56,32 @@ final class PoolErrorLogger extends AbstractLogger
 
         /** @var mixed $exception */
         $exception = $context['exception'] ?? null;
-        /** @var mixed $key */
-        $key = $context['key'] ?? '';
 
         $this->logger->event(new PoolErrorContext(
-            is_string($key) ? $key : '',
+            $this->key($context['key'] ?? $context['keys'] ?? ''),
             $this->operation((string) $message),
             $exception instanceof Throwable ? $exception->getMessage() : (string) $message,
             $exception instanceof Throwable ? $exception::class : 'unknown',
         ));
+    }
+
+    /**
+     * `symfony/cache` names a batch read's keys under `keys`
+     *
+     * `TagAwareAdapter` puts control characters in its own keys. They are percent-encoded: a raw one breaks a
+     * text log, and the compact tree shows a value containing `\` only after its last `\`.
+     */
+    private function key(mixed $key): string
+    {
+        if (is_array($key)) {
+            $key = implode(', ', array_filter($key, 'is_string'));
+        }
+
+        if (! is_string($key)) {
+            return '';
+        }
+
+        return (string) preg_replace_callback(self::CONTROL_CHARACTER, static fn (array $char): string => rawurlencode($char[0]), $key);
     }
 
     /**
