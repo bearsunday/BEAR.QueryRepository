@@ -22,7 +22,7 @@
             }
         },
         "requestedTtl": {
-            "description": "seconds this package asked the store to keep the entry. 0 or null means it asked for no expiry - the entry is meant to live until event-driven invalidation, but a backend may impose its own floor (symfony/cache RedisTagAwareAdapter gives an unexpiring tagged entry 8640000s, since Redis cannot expire tag sets). 31536000 is the `never` convention (365 days). What the store actually did is a property of the deployment: read it there (`TTL <key>` on Redis)",
+            "description": "seconds this package asked the store to keep the entry. 0 or null means it asked for no expiry - the entry is meant to live until event-driven invalidation, but a backend may impose its own floor (StorageRedisDsnModule gives an entry saved without a lifetime its $defaultLifetime, 8640000s by default, so that a volatile-* Redis can evict it, and each tag 31536000s from the save that created it, not renewed; an entry reads as a miss once one of its tags has expired). 31536000 is the `never` convention (365 days). What the store actually did is a property of the deployment: read it there (on Redis, at most the shortest `TTL` of the entry and its tags; an invalidation ends the entry sooner)",
             "type": [
                 "integer",
                 "null"

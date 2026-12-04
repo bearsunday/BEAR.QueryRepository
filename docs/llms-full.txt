@@ -217,6 +217,15 @@ new StorageRedisDsnModule('redis://localhost:6379');
 // empty $marshallingOptions compress values with deflate; given options are used as they are, and ['enabled' => false] stores values uncompressed
 ```
 
+Every key is saved with a lifetime: an entry saved without one is kept 8640000 seconds (100 days, or `$defaultLifetime`), and a tag 31536000 seconds from the save that created it; a later save does not extend it. When a tag expires or is evicted, the entries that carry it are misses and are built again.
+
+Redis settings:
+
+- Set `maxmemory`, with `maxmemory-policy volatile-lru` or `allkeys-lru`. With `noeviction`, a full Redis refuses every save.
+- `allkeys-*` evicts every key of the instance, so give the cache a Redis of its own.
+- No periodic `prune()` is needed.
+- Without `maxmemory`, nothing is evicted: each distinct URI, a query string never seen before included, holds an entry for its lifetime and a tag until it is invalidated or a year has passed.
+
 ### StorageMemcachedModule
 
 Configures Memcached-backed storage.
