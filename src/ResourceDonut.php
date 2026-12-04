@@ -166,10 +166,8 @@ final readonly class ResourceDonut
         $embeds = self::wrapEmbeds($ro, $storage, $dependencies);
         try {
             $donutTemplate = $ro->toString();
-        } catch (Throwable $e) {
+        } finally {
             self::restoreEmbeds($ro, $embeds);
-
-            throw $e;
         }
 
         foreach ($embeds as $embed) {
@@ -196,10 +194,6 @@ final readonly class ResourceDonut
          * @var mixed     $maybeRequest
          */
         foreach ($ro->body as $key => &$maybeRequest) {
-            if ($maybeRequest instanceof DonutRequest) {
-                $maybeRequest = $maybeRequest->request;
-            }
-
             if ($maybeRequest instanceof AbstractRequest) {
                 $maybeRequest = $embeds[$key] = new DonutRequest($maybeRequest, $storage, $dependencies);
             }
@@ -232,7 +226,6 @@ final readonly class ResourceDonut
         $body = $ro->body;
         $references = [];
         foreach ($embeds as $key => $embed) {
-            $ro->body[$key] = $embed->request;
             $body[$key] = null;
             $references[$key] = $embed->request->toUri();
         }
