@@ -13,6 +13,7 @@ use Ray\Di\AbstractModule;
 use Ray\Di\InjectionPoints;
 use Ray\PsrCacheModule\Annotation\CacheNamespace;
 use Ray\PsrCacheModule\MemcachedAdapter;
+use Ray\PsrCacheModule\MemcachedProvider;
 use Ray\PsrCacheModule\Psr6MemcachedModule;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
@@ -35,9 +36,13 @@ final class StorageMemcachedModule extends AbstractModule
     protected function configure(): void
     {
         $this->bind(LoggerInterface::class)->annotatedWith('poolError')->to(PoolErrorLogger::class);
+        $this->bind(MemcachedProvider::class)->annotatedWith(ResourceObjectPool::class)->to(BinaryProtocolMemcachedProvider::class);
         $this->bind(AdapterInterface::class)->annotatedWith(ResourceObjectPool::class)->toConstructor(
             MemcachedAdapter::class,
-            [],
+            [
+                'provider' => ResourceObjectPool::class,
+                'namespace' => CacheNamespace::class,
+            ],
             // Memcached swallows backend failures the same way Redis does: without the cache log
             // in the adapter's hands, a store that is down is a run of ordinary misses.
             (new InjectionPoints())->addMethod('setLogger', 'poolError'),
@@ -48,7 +53,6 @@ final class StorageMemcachedModule extends AbstractModule
             [
                 'itemsPool' => ResourceObjectPool::class,
                 'tagsPool' => TagsPool::class,
-                'namespace' => CacheNamespace::class,
             ],
             (new InjectionPoints())->addMethod('setLogger', 'poolError'),
         );

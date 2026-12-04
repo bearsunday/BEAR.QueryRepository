@@ -37,7 +37,7 @@ class DonutCommandRedisCacheTest extends DonutCommandTest
 
         // Override with Redis-backed instances. parent::setUp() assigns the same
         // properties from a non-Redis module, so it must run first.
-        // StorageRedisDsnModule binds the RedisTagAwareAdapter pools consumed by
+        // StorageRedisDsnModule binds the Redis pools consumed by
         // ResourceStorage. The HttpCache below is
         // restored from a serialized copy and reads the ETags from the entries in that Redis pool.
         $namespace = 'FakeVendor\HelloWorld';

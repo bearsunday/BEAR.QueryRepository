@@ -7,18 +7,16 @@ namespace BEAR\QueryRepository;
 use BEAR\QueryRepository\Log\Context\GetContext;
 use BEAR\QueryRepository\Log\PoolErrorLogger;
 use BEAR\RepositoryModule\Annotation\CacheLog;
-use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\ResourceInterface;
 use Koriym\SemanticLogger\SemanticLogger;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\LoggerInterface;
-use Ray\Di\AbstractModule;
-use Ray\Di\InjectionPoints;
 use Ray\Di\Injector;
-use Symfony\Component\Cache\Adapter\RedisAdapter;
-use Symfony\Component\Cache\Adapter\RedisTagAwareAdapter;
-use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
+use RuntimeException;
+
+use function json_decode;
+
+use const JSON_THROW_ON_ERROR;
 
 /**
  * A store that cannot be reached, and what the log says about it
@@ -39,20 +37,8 @@ class PoolErrorLogTest extends TestCase
 
     protected function setUp(): void
     {
-        $module = new class (ModuleFactory::getInstance('FakeVendor\HelloWorld')) extends AbstractModule {
-            protected function configure(): void
-            {
-                $this->bind(LoggerInterface::class)->annotatedWith('poolError')->to(PoolErrorLogger::class);
-                // lazy: ext-redis connects eagerly otherwise, and the boot-time throw is not
-                // the runtime outage this test simulates (Predis is lazy by default).
-                $this->bind()->annotatedWith('deadRedis')->toInstance(RedisAdapter::createConnection('redis://127.0.0.1:1?lazy=1'));
-                $this->bind(TagAwareAdapterInterface::class)->annotatedWith(ResourceObjectPool::class)->toConstructor(
-                    RedisTagAwareAdapter::class,
-                    ['redis' => 'deadRedis'],
-                    (new InjectionPoints())->addMethod('setLogger', 'poolError'),
-                );
-            }
-        };
+        $module = ModuleFactory::getInstance('FakeVendor\HelloWorld');
+        $module->override(new StorageRedisDsnModule('redis://127.0.0.1:1'));
         $injector = new Injector($module, __DIR__ . '/tmp');
         $this->resource = $injector->getInstance(ResourceInterface::class);
         $this->logger = $injector->getInstance(SemanticLoggerInterface::class, CacheLog::class);
@@ -73,6 +59,7 @@ class PoolErrorLogTest extends TestCase
         // The read is what a request hits first, and it is the half that has no other signal:
         // a write at least reports saved: false.
         $this->assertStringContainsString('"operation":"read"', (string) self::eventContextJsonOf($tree, 'pool_error'));
+        $this->assertStringContainsString('"key":"ro-', (string) self::eventContextJsonOf($tree, 'pool_error'), 'the entry the read was for');
     }
 
     public function testTheBackendsOwnMessageIsCarried(): void
@@ -112,5 +99,34 @@ class PoolErrorLogTest extends TestCase
 
         $this->assertSame(['get', 'pool_error', 'get'], self::collectTypes($tree));
         $this->assertStringContainsString('"operation":"unknown"', (string) self::eventContextJsonOf($tree, 'pool_error'));
+    }
+
+    public function testABatchReadNamesEveryKey(): void
+    {
+        $this->assertSame('a, b', $this->loggedKey(['keys' => ['a', 'b']]));
+    }
+
+    public function testControlCharactersInAKeyAreEscaped(): void
+    {
+        $this->assertSame('%00tags%00ro-x', $this->loggedKey(['keys' => ["\0tags\0ro-x"]]));
+    }
+
+    public function testAKeyThatIsNotAStringIsLoggedEmpty(): void
+    {
+        $this->assertSame('', $this->loggedKey(['key' => 42]));
+    }
+
+    /** @param array<string, mixed> $context */
+    private function loggedKey(array $context): mixed
+    {
+        $logger = new SemanticLogger();
+        $openId = $logger->open(new GetContext('app://self/value'));
+        (new PoolErrorLogger($logger))->warning('Failed to fetch items: refused', $context + ['exception' => new RuntimeException('refused')]);
+        $logger->close(new GetContext('app://self/value'), $openId);
+
+        $event = json_decode((string) self::eventContextJsonOf($this->flushAndValidate($logger), 'pool_error'), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($event);
+
+        return $event['key'] ?? null;
     }
 }

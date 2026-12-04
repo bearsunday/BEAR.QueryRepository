@@ -12,7 +12,7 @@
     ],
     "properties": {
         "key": {
-            "description": "the pool key the adapter was working on, empty when it did not name one",
+            "description": "the pool key the adapter was working on, control characters percent-encoded (`%00`); a batch read's keys joined by `, `; empty when it did not name one",
             "type": "string"
         },
         "operation": {
