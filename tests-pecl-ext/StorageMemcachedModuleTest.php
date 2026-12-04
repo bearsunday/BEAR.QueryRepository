@@ -12,7 +12,6 @@ use Psr\Cache\CacheItemPoolInterface;
 use Ray\Di\AbstractModule;
 use Ray\Di\Injector;
 use Ray\PsrCacheModule\Annotation\Shared;
-use Ray\PsrCacheModule\MemcachedAdapter;
 use Ray\PsrCacheModule\MemcachedProvider;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
@@ -52,10 +51,6 @@ class StorageMemcachedModuleTest extends TestCase
         $this->assertInstanceOf(ResourceStorage::class, $storage);
         $adapter = $injector->getInstance(TagAwareAdapterInterface::class, ResourceObjectPool::class);
         $this->assertInstanceOf(TagAwareAdapter::class, $adapter);
-        $roPool = $injector->getInstance(\Symfony\Component\Cache\Adapter\AdapterInterface::class, ResourceObjectPool::class);
-        $etagPool = $injector->getInstance(\Symfony\Component\Cache\Adapter\AdapterInterface::class, ResourceObjectPool::class);
-        $this->assertInstanceOf(MemcachedAdapter::class, $roPool);
-        $this->assertInstanceOf(MemcachedAdapter::class, $etagPool);
     }
 
     public function testResourceObjectPoolClientKeepsTheOptionsOfTheBoundMemcachedProvider(): void
@@ -98,6 +93,20 @@ class StorageMemcachedModuleTest extends TestCase
         $this->assertTrue($this->resourceObjectPool($servers, 'current')->getItem($key)->isHit());
         $this->resourceObjectPool($servers, 'current')->invalidateTags([$tag]);
         $this->assertFalse($this->resourceObjectPool($servers, 'current')->getItem($key)->isHit());
+    }
+
+    public function testAProdContextKeepsEntriesOnMemcached(): void
+    {
+        $servers = $this->memcachedServer();
+        $key = 'entry-' . bin2hex(random_bytes(8));
+        $app = new QueryRepositoryModule();
+        $app->override(new StorageMemcachedModule($servers));
+        $app->override(new CacheVersionModule('prod'));
+        $prod = (new Injector(new ProdQueryRepositoryModule($app), __DIR__ . '/tmp'))->getInstance(TagAwareAdapterInterface::class, ResourceObjectPool::class);
+        $this->assertInstanceOf(TagAwareAdapterInterface::class, $prod);
+
+        $this->assertTrue($prod->save($prod->getItem($key)->set('stored')->tag('prod-probe')->expiresAfter(self::ENTRY_LIFETIME_SECONDS)));
+        $this->assertTrue($this->resourceObjectPool($servers, 'prod')->getItem($key)->isHit());
     }
 
     private function memcachedServer(): string
