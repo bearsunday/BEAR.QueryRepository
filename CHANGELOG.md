@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `pool_error` names the key of every failed read the adapter reports, several keys joined by `, `, with control characters percent-encoded.
+- `StorageMemcachedModule` stores resources in Memcached under `ProdQueryRepositoryModule`, which BEAR.Package's `prod` context installs; unless the module was overridden in the application's prod module, they went to the local cache (APCu or files) of each server.
 
 ## [Unreleased]
 
