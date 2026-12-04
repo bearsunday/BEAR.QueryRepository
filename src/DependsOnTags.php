@@ -19,7 +19,6 @@ use function sprintf;
 final readonly class DependsOnTags
 {
     public function __construct(
-        private UriTagInterface $uriTag,
         private DependsOnRows $rows,
         private CacheIdentityFactory $identityFactory,
         private DependsOnTemplates $templates,
@@ -62,7 +61,7 @@ final readonly class DependsOnTags
         }
 
         $source = sprintf('%s onGet()', (string) $ro->uri);
-        $expansion = new DependsOnExpansion($this->uriTag, $this->uriTemplates, $source, is_array($ro->body) ? $ro->body : [], $arguments, $onGet->names(), array_keys($onGet->bound()));
+        $expansion = new DependsOnExpansion($this->uriTemplates, $source, is_array($ro->body) ? $ro->body : [], $arguments, $onGet->names(), array_keys($onGet->bound()));
         $tags = [];
         foreach ($declarations as $dependsOn) {
             $tags = [...$tags, ...$expansion->tags($dependsOn, $this->rows->of($ro, $dependsOn->key))];
