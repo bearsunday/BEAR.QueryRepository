@@ -8,23 +8,27 @@ use Closure;
 use ReflectionParameter;
 
 use function array_key_exists;
+use function ltrim;
+use function preg_replace;
+use function strtolower;
 
 /**
- * One parameter of a resource's onGet(), read from a query under its name or, failing that, its snake_case key
+ * A resource method parameter, read from a query under its name or, failing that, the snake_case key BEAR.Resource also binds
  *
  * @internal
  */
-final readonly class OnGetParameter
+final readonly class QueryParameter
 {
     public string $name;
+    public string $snakeName;
 
     /** @param bool $isBound whether #[ResourceParam] fills it from another resource */
     public function __construct(
         private ReflectionParameter $parameter,
-        private string $snakeName,
-        public bool $isBound,
+        public bool $isBound = false,
     ) {
         $this->name = $parameter->name;
+        $this->snakeName = ltrim(strtolower((string) preg_replace('/[A-Z]/', '_\0', $parameter->name)), '_');
     }
 
     public function hasDefault(): bool

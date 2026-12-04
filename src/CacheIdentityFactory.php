@@ -13,14 +13,11 @@ use function explode;
 use function hash;
 use function http_build_query;
 use function ksort;
-use function ltrim;
 use function preg_match;
-use function preg_replace;
 use function rtrim;
 use function sprintf;
 use function str_replace;
 use function strlen;
-use function strtolower;
 use function strtoupper;
 use function strtr;
 use function substr;
@@ -69,12 +66,6 @@ final readonly class CacheIdentityFactory
     public function locatorOf(string $opaqueTag): string|null
     {
         return preg_match('/\A([A-Za-z0-9_-]{22})\./', $opaqueTag, $matches) === 1 ? $matches[1] : null;
-    }
-
-    /** The conversion BEAR.Resource applies when it binds a query to a parameter */
-    public function snakeName(string $name): string
-    {
-        return ltrim(strtolower((string) preg_replace('/[A-Z]/', '_\0', $name)), '_');
     }
 
     private function sortedQuery(AbstractUri $uri): string

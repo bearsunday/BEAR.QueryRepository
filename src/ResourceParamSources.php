@@ -23,7 +23,6 @@ final readonly class ResourceParamSources
         private ResourceInterface $resource,
         private ResourceStorageInterface $storage,
         private CacheTags $cacheTags,
-        private CacheIdentityFactory $identityFactory,
     ) {
     }
 
@@ -67,7 +66,7 @@ final readonly class ResourceParamSources
         }
 
         $uris = [];
-        foreach (OnGetParameters::of($ro, $this->identityFactory)->bound() as $resourceParam) {
+        foreach (OnGetParameters::of($ro)->bound() as $resourceParam) {
             $uri = $resourceParam->templated === true ? uri_template($resourceParam->uri, $ro->uri->query) : $resourceParam->uri;
             $uris[explode('#', $uri, 2)[0]] = true;
         }

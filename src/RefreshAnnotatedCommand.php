@@ -35,7 +35,6 @@ final readonly class RefreshAnnotatedCommand
 
     public function __construct(
         private ResourceInterface $resource,
-        private CacheIdentityFactory $identityFactory,
         private UriTemplates $uriTemplates,
         private UriFactory $uriFactory,
     ) {
@@ -106,8 +105,9 @@ final readonly class RefreshAnnotatedCommand
                 continue;
             }
 
-            $query += [$parameter->name => $arguments[$position]];
-            $query += [$this->identityFactory->snakeName($parameter->name) => $arguments[$position]];
+            $queryParameter = new QueryParameter($parameter);
+            $query += [$queryParameter->name => $arguments[$position]];
+            $query += [$queryParameter->snakeName => $arguments[$position]];
         }
 
         return $query;

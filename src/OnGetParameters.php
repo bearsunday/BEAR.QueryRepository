@@ -19,7 +19,7 @@ use function array_map;
 final readonly class OnGetParameters
 {
     /**
-     * @param list<OnGetParameter>         $parameters
+     * @param list<QueryParameter>         $parameters
      * @param array<string, ResourceParam> $bound
      */
     private function __construct(
@@ -34,7 +34,7 @@ final readonly class OnGetParameters
      *
      * @throws ReflectionException When the resource has no onGet().
      */
-    public static function of(ResourceObject $ro, CacheIdentityFactory $identityFactory): self
+    public static function of(ResourceObject $ro): self
     {
         $onGet = new ReflectionMethod($ro, 'onGet');
         $bound = [];
@@ -50,19 +50,19 @@ final readonly class OnGetParameters
                 $bound[$parameter->name] = $attribute->newInstance();
             }
 
-            $parameters[] = new OnGetParameter($parameter, $identityFactory->snakeName($parameter->name), isset($bound[$parameter->name]));
+            $parameters[] = new QueryParameter($parameter, isset($bound[$parameter->name]));
         }
 
         return new self($parameters, $bound);
     }
 
-    /** @return list<OnGetParameter> */
+    /** @return list<QueryParameter> */
     public function all(): array
     {
         return $this->parameters;
     }
 
-    /** @return list<OnGetParameter> those without a default value */
+    /** @return list<QueryParameter> those without a default value */
     public function required(): array
     {
         $required = [];
@@ -78,7 +78,7 @@ final readonly class OnGetParameters
     /** @return list<string> */
     public function names(): array
     {
-        return array_map(static fn (OnGetParameter $parameter): string => $parameter->name, $this->parameters);
+        return array_map(static fn (QueryParameter $parameter): string => $parameter->name, $this->parameters);
     }
 
     /** @return array<string, ResourceParam> the #[ResourceParam] declarations, by the parameter each names */
