@@ -224,7 +224,7 @@ Redis settings:
 - Set `maxmemory`, with `maxmemory-policy volatile-lru` or `allkeys-lru`. With `noeviction`, a full Redis refuses every save.
 - `allkeys-*` evicts every key of the instance, so give the cache a Redis of its own.
 - No periodic `prune()` is needed.
-- Without `maxmemory`, keys are freed only when they expire: each distinct URI, a query string never seen before included, holds an entry for its lifetime and a tag for a year.
+- Without `maxmemory`, nothing is evicted: each distinct URI, a query string never seen before included, holds an entry for its lifetime and a tag until it is invalidated or a year has passed.
 
 ### StorageMemcachedModule
 

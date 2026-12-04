@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Behaviour change**: `StorageRedisDsnModule` saves every key, tags included, with a lifetime, on a `TagAwareAdapter` over a `RedisAdapter`: Redis frees each key by expiry or eviction, no `prune()` is needed, and reading an entry takes two round trips to Redis. Set `maxmemory` with `maxmemory-policy volatile-lru` or `allkeys-lru`.
 
 ### Fixed
-- `pool_error` names the key of every failed read, several keys joined by `, `, with control characters percent-encoded.
+- `pool_error` names the key of every failed read the adapter reports, several keys joined by `, `, with control characters percent-encoded.
 
 ## [Unreleased]
 

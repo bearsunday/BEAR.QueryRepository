@@ -231,8 +231,9 @@ whether that is possible. `StorageRedisDsnModule` gives an entry saved without a
 `$defaultLifetime`, 8640000 seconds (100 days) by default, so that a `volatile-*` Redis can evict
 it, and each tag 31536000 seconds (a year) from the save that created it; a later save does not
 extend a tag, and an entry reads as a miss once one of its tags has expired. The effective lifetime
-is a property of the deployment, and the store is where to read it: on Redis, the shortest `TTL` of
-the entry's key and its tags' keys (each tag followed by the bytes `\x01tags\x01`).
+is a property of the deployment, and the store is where to read it: on Redis, it is at most the
+shortest `TTL` of the entry's key and its tags' keys (each tag followed by the bytes `\x01tags\x01`).
+An invalidation ends it sooner, and the entry stays a miss after a later save recreates the tag.
 
 **A command annotation reaches a URI, not a tag.** `#[Refresh]` and `#[Purge]` carry a URI, so a
 resource whose entries share one invalidation handle - a corpus tag across every query string that
