@@ -29,10 +29,10 @@ use function register_shutdown_function;
  */
 final class ShutdownFlush implements LogSinkInterface
 {
-    /** Registration cannot be undone, so it happens once per process - never per session */
-    private bool $armed = false;
+    /** Refused once for this process; later arm() calls keep refusing without re-checking */
+    private bool $refused = false;
 
-    /** The session the registered callback will flush; a second, different logger is a mistake */
+    /** The session the registered callback will flush; non-null once armed */
     private SemanticLoggerInterface|null $armedLogger = null;
 
     /** @var list<LogWriterInterface> */
@@ -51,10 +51,10 @@ final class ShutdownFlush implements LogSinkInterface
     }
 
     /**
-     * Carry the configuration, never the arming
+     * Carry the configuration, never the arming or the refusal
      *
-     * A compiled app is serialized once; a captured `armed` would silence every request served
-     * from that snapshot.
+     * A compiled app is serialized once; a captured `armedLogger` or `refused` would keep every
+     * process restored from that snapshot from registering its own flush.
      *
      * @return array{writer: LogWriterInterface, runtime: ConcurrentRuntimeInterface, receivers: list<LogWriterInterface>}
      */
@@ -80,14 +80,18 @@ final class ShutdownFlush implements LogSinkInterface
             $this->receivers[] = $receiver;
         }
 
-        $this->armed = false;
+        $this->refused = false;
         $this->armedLogger = null;
     }
 
     #[Override]
     public function arm(SemanticLoggerInterface $logger): bool
     {
-        if ($this->armed) {
+        if ($this->refused) {
+            return false;
+        }
+
+        if ($this->armedLogger !== null) {
             if ($logger !== $this->armedLogger) {
                 error_log(
                     'QueryRepository log: a second logger armed an already-armed sink, so its session '
@@ -99,8 +103,8 @@ final class ShutdownFlush implements LogSinkInterface
             return true;
         }
 
-        $this->armed = true;
         if ($this->runtime->isConcurrent()) {
+            $this->refused = true;
             error_log(
                 'QueryRepository log: a shutdown flush is unsafe on a concurrent runtime - shutdown '
                 . 'arrives once per worker, so sessions would accumulate and concurrent requests share '

@@ -197,6 +197,56 @@ class LogSinkTest extends TestCase
         $this->assertStringContainsString('Recording is off here', $diagnostic, 'the report says what it did, not only what it refused');
     }
 
+    public function testArmingAfterRefusalKeepsRefusingWithoutASecondLoggerDiagnostic(): void
+    {
+        $runtime = new class implements ConcurrentRuntimeInterface {
+            public int $asked = 0;
+
+            public function isConcurrent(): bool
+            {
+                $this->asked++;
+
+                return true;
+            }
+        };
+        $sink = new ShutdownFlush(new LogFileWriter($this->logDir), $runtime);
+        $logger = new SafeSemanticLogger(null, new ProcessSession());
+        $first = null;
+        $second = null;
+
+        $diagnostic = $this->diagnosticsOf(static function () use ($sink, $logger, &$first, &$second): void {
+            $first = $sink->arm($logger);
+            $second = $sink->arm($logger);
+        });
+
+        $this->assertFalse($first);
+        $this->assertFalse($second);
+        $this->assertSame(1, $runtime->asked);
+        $this->assertStringContainsString('concurrent runtime', $diagnostic);
+        $this->assertStringNotContainsString('Scope::SINGLETON', $diagnostic);
+    }
+
+    public function testARefusedLoggerKeepsItsSinkAcrossSerialization(): void
+    {
+        putenv('RR_MODE=http');
+        try {
+            $restored = null;
+            $this->diagnosticsOf(function () use (&$restored): void {
+                $logger = new SafeSemanticLogger(
+                    new ShutdownFlush(new LogFileWriter($this->logDir), new HostRuntime()),
+                    new ProcessSession(),
+                );
+                $restored = unserialize(serialize($logger));
+            });
+
+            $this->assertInstanceOf(SafeSemanticLogger::class, $restored);
+            $restored->close(new CacheHitContext('view'), $restored->open(new GetContext('page://self/html/blog-posting')));
+            $this->assertSame([], $restored->flush()->records, 'the sink survived serialization and refused the concurrent host again');
+        } finally {
+            putenv('RR_MODE');
+        }
+    }
+
     public function testTheRefusalIsReportedThroughAChannelAStrictHostCannotPromote(): void
     {
         // Arming happens while the injector builds the logger. A host with a warning-to-exception
