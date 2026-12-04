@@ -37,7 +37,6 @@ final readonly class DependsOnExpansion
      * @param list<string>            $bound      the parameters #[ResourceParam] binds, whose value is not read back
      */
     public function __construct(
-        private UriTagInterface $uriTag,
         private UriTemplates $uriTemplates,
         private string $source,
         private array $top,
@@ -70,7 +69,7 @@ final readonly class DependsOnExpansion
         if ($rows === []) {
             $named = $dependsOn->key === null && $this->missing($variables, $fallback, $outside + $given) === null;
 
-            return $named ? $this->uriTemplates->tags($this->uriTag, $template, $fallback) : [];
+            return $named ? $this->uriTemplates->tags($template, $fallback) : [];
         }
 
         $this->throwUnlessRowsHoldAVariable($dependsOn, $variables, $carried, $rows);
@@ -87,7 +86,7 @@ final readonly class DependsOnExpansion
             }
 
             $expanded = true;
-            $tags = [...$tags, ...$this->uriTemplates->tags($this->uriTag, $template, $values)];
+            $tags = [...$tags, ...$this->uriTemplates->tags($template, $values)];
         }
 
         if (! $expanded) {

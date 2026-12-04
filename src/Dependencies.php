@@ -32,7 +32,7 @@ final class Dependencies
     public function hole(ResourceObject $ro): void
     {
         $this->embedded($ro);
-        $this->keys = $this->keys->merge($this->cacheTags->own($ro))->merge(TagSet::ofHeaders($ro->headers));
+        $this->keys = $this->keys->merge($this->cacheTags->tags($ro));
     }
 
     /**
