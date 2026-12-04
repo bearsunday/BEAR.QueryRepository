@@ -21,6 +21,12 @@ use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
 
 final class StorageMemcachedModule extends AbstractModule
 {
+    /**
+     * The pool under the tag-aware adapter has a name of its own: `ProdQueryRepositoryModule` binds
+     * `ResourceObjectPool` to the local cache, and a prod context applied over the app module wins.
+     */
+    private const ITEMS_POOL = 'memcachedItemsPool';
+
     /** @param string $servers 'mem1.domain.com:11211:33,mem2.domain.com:11211:67' {host}:{port}:{weight} */
     public function __construct(
         private readonly string $servers,
@@ -37,7 +43,7 @@ final class StorageMemcachedModule extends AbstractModule
     {
         $this->bind(LoggerInterface::class)->annotatedWith('poolError')->to(PoolErrorLogger::class);
         $this->bind(MemcachedProvider::class)->annotatedWith(ResourceObjectPool::class)->to(BinaryProtocolMemcachedProvider::class);
-        $this->bind(AdapterInterface::class)->annotatedWith(ResourceObjectPool::class)->toConstructor(
+        $this->bind(AdapterInterface::class)->annotatedWith(self::ITEMS_POOL)->toConstructor(
             MemcachedAdapter::class,
             [
                 'provider' => ResourceObjectPool::class,
@@ -51,7 +57,7 @@ final class StorageMemcachedModule extends AbstractModule
         $this->bind(TagAwareAdapterInterface::class)->annotatedWith(ResourceObjectPool::class)->toConstructor(
             TagAwareAdapter::class,
             [
-                'itemsPool' => ResourceObjectPool::class,
+                'itemsPool' => self::ITEMS_POOL,
                 'tagsPool' => TagsPool::class,
             ],
             (new InjectionPoints())->addMethod('setLogger', 'poolError'),
