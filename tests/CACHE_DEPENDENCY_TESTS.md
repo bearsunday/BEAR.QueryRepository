@@ -284,17 +284,18 @@ All dependency tests verify both resource cache and ETag invalidation:
 ## Known Limitations (Deliberate Scope)
 
 - **Concurrent long-running runtimes.** Flushing itself is no longer the app's problem: a log
-  module registers `LogFlush` once per process, and it fires at
+  module registers `LogFlush` at shutdown each time an injector builds its logger, and it fires at
   shutdown — after output, after a 304's early `exit()`, after an uncaught error
   (`LogFlushTest` drives both endings through a real process). That is the request's end under
-  PHP-FPM and the CLI only. The logger remains an injector singleton with a stack-based
+  PHP-FPM and short-lived CLI runs only. The logger remains an injector singleton with a stack-based
   session, so under *concurrent* coroutines sharing it an interleaved open/close violates
   LIFO — the core logger records the violation as `semantic_logger_error` diagnostics
   (`close_id_mismatch`, `unclosed_at_flush`) in-band and keeps going, so the interleaved
   requests' trees are preserved but cross-nested (the misuse is visible, not silent), and a
   rejected out-of-order close leaves that request's scope unclosed at flush. A log module
-  therefore records nothing and warns on a runtime it can prove is concurrent (`RR_MODE` set,
-  or inside a Swoole coroutine); such a host flushes at each request's end or leaves the log
+  therefore binds a no-op logger and warns on a runtime it can prove is concurrent (`RR_MODE` set,
+  or inside a Swoole coroutine); a host that needs logs binds its own `SemanticLoggerInterface`
+  with `#[CacheLog]` and calls `LogFlush::flush()` at each request's end, or leaves the log
   module out. Cache behavior is unaffected either way (logging is a side-channel and the core
   never throws) and every `flush()` resets the session (see `TopLevelLoggerTest`). Making
   the logger request/coroutine-scoped is the robust fix and is deferred to #179 — note that

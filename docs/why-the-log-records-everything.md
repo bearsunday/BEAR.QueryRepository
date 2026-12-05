@@ -176,7 +176,8 @@ Two states remain where the log is partial, and both are declared rather than
 denied: on a host the log module can prove is concurrent it refuses to record at all,
 and on one it cannot detect (a Swoole worker built at boot, FrankenPHP worker
 mode, ReactPHP, Amp, a long-lived CLI consumer) sessions accumulate and interleave
-until the operator flushes at each request's end. In production, a third: the
+until the operator binds a request- or coroutine-scoped logger and flushes at each
+request's end. In production, a third: the
 retention policy drops healthy reads, so absence stops meaning "the code decided
 not to" and starts meaning "not kept" — the reading rules that depend on absence
 are development-time ones. See [what-the-log-proves.md](what-the-log-proves.md).
