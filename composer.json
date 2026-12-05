@@ -19,11 +19,11 @@
         "ext-zlib": "*",
         "bear/resource": "^1.36",
         "bear/sunday": "^1.10",
-        "koriym/semantic-logger": "^1.0",
+        "koriym/semantic-logger": "^0.12 || ^1.0",
         "psr/cache": "^1.0 || ^2.0 || ^3.0",
         "psr/log": "^2.0 || ^3.0",
         "ray/aop": "^2.19.1",
-        "ray/di": "^2.23",
+        "ray/di": "^2.25",
         "ray/psr-cache-module": "^1.6",
         "symfony/cache": "^6.4.12 || ^7.3 || ^8.0"
     },
@@ -41,6 +41,7 @@
         "ray/compiler": "<1.17"
     },
     "suggest": {
+        "ext-pdo": "Required for PDO cache storage backend (StoragePdoModule, requires symfony/cache ^8.2)",
         "ext-redis": "Required for Redis cache storage backend",
         "ext-memcached": "Required for Memcached cache storage backend",
         "bear/fastly-module": "Required for FastlyModule (Fastly CDN purge)"
