@@ -32,8 +32,8 @@ use function str_contains;
  */
 final class PoolErrorLogger extends AbstractLogger
 {
-    private const FAILED = ['error', 'critical', 'alert', 'emergency', 'warning'];
-    private const CONTROL_CHARACTER = '/[\x00-\x1F\x7F]/';
+    private const array FAILED = ['error', 'critical', 'alert', 'emergency', 'warning'];
+    private const string CONTROL_CHARACTER = '/[\x00-\x1F\x7F]/';
 
     public function __construct(
         #[CacheLog]

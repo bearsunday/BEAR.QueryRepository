@@ -10,8 +10,8 @@ use BEAR\QueryRepository\Log\LogFileWriter;
 use BEAR\QueryRepository\Log\LogFlush;
 use BEAR\QueryRepository\Log\LogStreamWriter;
 use BEAR\QueryRepository\Log\LogWriterInterface;
-use BEAR\QueryRepository\Log\TopLevelLogger;
 use Koriym\SemanticLogger\LogJson;
+use Koriym\SemanticLogger\SemanticLogger;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -54,7 +54,7 @@ class LogDestinationFailureTest extends TestCase
     {
         $this->dir = sys_get_temp_dir() . '/qr-failure-test-' . bin2hex(random_bytes(6));
         $this->errorLog = $this->dir . '.err';
-        $this->logger = new TopLevelLogger();
+        $this->logger = new SemanticLogger();
         $this->logger->close(new CacheHitContext('view'), $this->logger->open(new GetContext('page://self/html/blog-posting')));
     }
 

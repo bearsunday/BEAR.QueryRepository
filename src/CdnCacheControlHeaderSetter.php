@@ -16,7 +16,7 @@ use function sprintf;
  */
 final class CdnCacheControlHeaderSetter implements CdnCacheControlHeaderSetterInterface
 {
-    private const CDN_CACHE_CONTROL_HEADER = Header::CDN_CACHE_CONTROL;
+    private const string CDN_CACHE_CONTROL_HEADER = Header::CDN_CACHE_CONTROL;
 
     #[Override]
     public function __invoke(ResourceObject $ro, int|null $sMaxAge): void

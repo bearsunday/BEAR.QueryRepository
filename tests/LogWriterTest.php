@@ -16,9 +16,9 @@ use BEAR\QueryRepository\Log\LogWriterInterface;
 use BEAR\QueryRepository\Log\PolicyLogWriter;
 use BEAR\QueryRepository\Log\PsrLogWriter;
 use BEAR\QueryRepository\Log\RetentionPolicyInterface;
-use BEAR\QueryRepository\Log\TopLevelLogger;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use Koriym\SemanticLogger\LogJson;
+use Koriym\SemanticLogger\SemanticLogger;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -57,7 +57,7 @@ class LogWriterTest extends TestCase
     {
         $this->dir = sys_get_temp_dir() . '/qr-writer-test-' . bin2hex(random_bytes(6));
         $this->file = $this->dir . '/log.jsonl';
-        $this->logger = new TopLevelLogger();
+        $this->logger = new SemanticLogger();
         $this->clean();
     }
 
@@ -221,7 +221,7 @@ class LogWriterTest extends TestCase
         $injector = new Injector($module, __DIR__ . '/tmp');
 
         $this->assertInstanceOf(PolicyLogWriter::class, $injector->getInstance(LogWriterInterface::class));
-        $this->assertInstanceOf(TopLevelLogger::class, $injector->getInstance(SemanticLoggerInterface::class, CacheLog::class));
+        $this->assertInstanceOf(SemanticLogger::class, $injector->getInstance(SemanticLoggerInterface::class, CacheLog::class));
     }
 
     public function testAnAppPolicyBoundAfterTheModuleDecidesInstead(): void

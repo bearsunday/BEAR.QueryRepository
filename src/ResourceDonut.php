@@ -32,9 +32,9 @@ final readonly class ResourceDonut
 {
     // The reference is rawurlencode()'d: percent-encoding leaves no '&', '<', '>', '"' or '\'' for an HTML renderer's
     // autoescaping to change, so the placeholder reads the same echoed raw or through Twig's `{{ hole }}`
-    private const FORMAT = '[le2:%s]';
+    private const string FORMAT = '[le2:%s]';
 
-    public const URI_REGEX = '/\[le2:([^\]]+)]/';
+    public const string URI_REGEX = '/\[le2:([^\]]+)]/';
 
     /**
      * Build the placeholder DonutRequest::__toString() embeds and DonutRenderer matches

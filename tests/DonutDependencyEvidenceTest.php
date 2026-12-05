@@ -28,14 +28,14 @@ class DonutDependencyEvidenceTest extends TestCase
 {
     use SemanticLogTreeTrait;
 
-    private const CACHEABLE = 'page://self/dep/level-one';
-    private const CACHEABLE_CHILD = 'page://self/dep/level-two';
-    private const CACHEABLE_CHILD_URI_TAG = '_dep_level-two_';
-    private const CACHEABLE_RESPONSE = 'page://self/html/blog-posting';
-    private const DONUT_CACHE = 'page://self/html/blog-posting-donut';
-    private const CHILD = 'page://self/html/comment';
-    private const CHILD_URI_TAG = '_html_comment_';
-    private const CHILD_SURROGATE_KEY = 'comment01';
+    private const string CACHEABLE = 'page://self/dep/level-one';
+    private const string CACHEABLE_CHILD = 'page://self/dep/level-two';
+    private const string CACHEABLE_CHILD_URI_TAG = '_dep_level-two_';
+    private const string CACHEABLE_RESPONSE = 'page://self/html/blog-posting';
+    private const string DONUT_CACHE = 'page://self/html/blog-posting-donut';
+    private const string CHILD = 'page://self/html/comment';
+    private const string CHILD_URI_TAG = '_html_comment_';
+    private const string CHILD_SURROGATE_KEY = 'comment01';
 
     private ResourceInterface $resource;
     private QueryRepositoryInterface $queryRepository;

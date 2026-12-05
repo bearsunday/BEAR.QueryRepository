@@ -15,8 +15,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class ManualStoreContext extends AbstractContext
 {
-    public const TYPE = 'manual_store';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/manual_store.json';
+    public const string TYPE = 'manual_store';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/manual_store.json';
 
     public function __construct(
         public readonly string $uri,

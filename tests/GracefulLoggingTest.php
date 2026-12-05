@@ -6,7 +6,6 @@ namespace BEAR\QueryRepository;
 
 use BEAR\QueryRepository\Log\Context\CacheMissContext;
 use BEAR\QueryRepository\Log\Context\GetContext;
-use BEAR\QueryRepository\Log\TopLevelAwareInterface;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\RenderInterface;
@@ -17,6 +16,7 @@ use FakeVendor\HelloWorld\Resource\App\FlakyHole;
 use FakeVendor\HelloWorld\Resource\Page\Index;
 use FakeVendor\HelloWorld\ThrowingOnStringifyValue;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
+use Koriym\SemanticLogger\TopLevelAwareInterface;
 use Madapaja\TwigModule\TwigModule;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\AbstractModule;

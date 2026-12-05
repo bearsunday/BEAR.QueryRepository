@@ -47,7 +47,7 @@
 
 ## 4. 主張を守る強制レイヤ
 
-1. **スキーマ検証**: テストの全 flush が公開スキーマに照合され、diagnostics も fail 扱い（`failOnDiagnostics`）。ロガーが投げなくてもプロトコル退行はテストが落とす
+1. **スキーマ検証**: テストの全 flush が公開スキーマに照合され、diagnostics も fail 扱い。ロガーが投げなくてもプロトコル退行はテストが落とす
 2. **自己検証デモ**: 4 スクリプト（`run.php` / `run-dependency.php` / `run-donut.php` / `run-degraded.php`）がセッションツリーと JSON を出力し、オフライン照合で違反時は非ゼロ終了
 3. **語彙閉包**: `DemoLogCoverageTest`（6 tests / 22 assertions）が、全コンテキストクラス・全スキーマ enum 値・全 save コンテキストの `saved` 両結果がデモ出力に現れることを要求。デモされないコンテキストは出荷できない
 4. **シーケンス pin**: donut 書き込みのイベント順序そのものを assert。発火の増減はレビュー対象の変更になる

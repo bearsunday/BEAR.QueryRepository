@@ -11,8 +11,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class CacheMissContext extends AbstractContext
 {
-    public const TYPE = 'cache_miss';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/cache_miss.json';
+    public const string TYPE = 'cache_miss';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/cache_miss.json';
 
     /**
      * @param float|null $durationMs wall time from the scope opening to this close. Null on a bare

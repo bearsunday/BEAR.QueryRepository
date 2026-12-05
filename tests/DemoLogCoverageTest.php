@@ -50,7 +50,7 @@ use const PREG_SPLIT_NO_EMPTY;
  */
 class DemoLogCoverageTest extends TestCase
 {
-    private const DEMOS = ['run', 'run-donut', 'run-dependency', 'run-degraded'];
+    private const array DEMOS = ['run', 'run-donut', 'run-dependency', 'run-degraded'];
 
     /** @var array<string, int> demo name => exit code */
     private static array $exitCodes = [];

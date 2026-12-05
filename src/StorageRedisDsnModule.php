@@ -32,15 +32,15 @@ final class StorageRedisDsnModule extends AbstractModule
      * Every key carries a TTL: a `volatile-*` Redis evicts only those, and one without `maxmemory` frees memory only by expiry.
      * A tag that expires before its entries makes them misses.
      */
-    private const UNSET_LIFETIME = 8_640_000;
-    private const TAG_LIFETIME = 31_536_000;
+    private const int UNSET_LIFETIME = 8_640_000;
+    private const int TAG_LIFETIME = 31_536_000;
 
     /**
      * The pools under the tag-aware adapter have names of their own: `ProdQueryRepositoryModule` binds
      * `ResourceObjectPool` to the local cache, and a prod context applied over the app module wins.
      */
-    private const ITEMS_POOL = 'redisItemsPool';
-    private const TAGS_POOL = 'redisTagsPool';
+    private const string ITEMS_POOL = 'redisItemsPool';
+    private const string TAGS_POOL = 'redisTagsPool';
 
     /**
      * Redis configuration DSN

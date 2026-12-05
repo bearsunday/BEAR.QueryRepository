@@ -4,25 +4,25 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
-use BEAR\QueryRepository\Log\TopLevelAwareInterface;
 use Koriym\SemanticLogger\AbstractContext;
 use Koriym\SemanticLogger\LogJson;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
+use Koriym\SemanticLogger\TopLevelAwareInterface;
 use Override;
 
 use function count;
 
 /**
- * Test double: a TopLevelAware logger that is NOT TopLevelLogger
+ * Test double: a TopLevelAware logger that is NOT SemanticLogger
  *
  * Proves manual-scope rooting is granted by the TopLevelAwareInterface
- * capability, not by the concrete TopLevelLogger class. Records every
+ * capability, not by the concrete SemanticLogger class. Records every
  * context like RecordingSemanticLogger and tracks open/close depth for
  * isTopLevel().
  */
 final class RecordingTopLevelAwareLogger implements SemanticLoggerInterface, TopLevelAwareInterface
 {
-    private const SEMANTIC_LOG_SCHEMA_URL = 'https://koriym.github.io/Koriym.SemanticLogger/schemas/semantic-log.json';
+    private const string SEMANTIC_LOG_SCHEMA_URL = 'https://koriym.github.io/Koriym.SemanticLogger/schemas/semantic-log.json';
 
     /** @var list<AbstractContext> */
     public array $opens = [];
@@ -66,7 +66,7 @@ final class RecordingTopLevelAwareLogger implements SemanticLoggerInterface, Top
     #[Override]
     public function flush(array $links = []): LogJson
     {
-        $this->depth = 0; // a flush ends the session, as TopLevelLogger's does
+        $this->depth = 0; // a flush ends the session, as SemanticLogger's does
 
         return new LogJson(self::SEMANTIC_LOG_SCHEMA_URL, [], $links);
     }

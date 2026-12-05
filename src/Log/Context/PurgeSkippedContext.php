@@ -14,9 +14,9 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class PurgeSkippedContext extends AbstractContext
 {
-    public const TYPE = 'purge_skipped';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/purge_skipped.json';
-    public const UNMATCHED_QUERY = 'unmatched_query';
+    public const string TYPE = 'purge_skipped';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/purge_skipped.json';
+    public const string UNMATCHED_QUERY = 'unmatched_query';
 
     public function __construct(
         public readonly string $uri,

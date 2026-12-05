@@ -20,8 +20,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class PutSkippedContext extends AbstractContext
 {
-    public const TYPE = 'put_skipped';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/put_skipped.json';
+    public const string TYPE = 'put_skipped';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/put_skipped.json';
 
     /** @param "etag-present"|"error-code"|"not-cacheable"|"unstorable"|"expired" $reason */
     public function __construct(

@@ -27,10 +27,10 @@ use function array_keys;
  */
 class RenderedValueTest extends TestCase
 {
-    private const HAL_PARENT = 'page://self/hal/parent-resource';
-    private const URI = 'page://self/rendered-value';
-    private const RETURNED_HEADERS = ['Content-Type' => 'text/plain', 'X-Returned' => '1'];
-    private const RETURNED_BODY = ['returned' => true];
+    private const string HAL_PARENT = 'page://self/hal/parent-resource';
+    private const string URI = 'page://self/rendered-value';
+    private const array RETURNED_HEADERS = ['Content-Type' => 'text/plain', 'X-Returned' => '1'];
+    private const array RETURNED_BODY = ['returned' => true];
 
     public function testAnEmbeddedChildStaysReadableUnderARendererThatMovesItOutOfTheBody(): void
     {

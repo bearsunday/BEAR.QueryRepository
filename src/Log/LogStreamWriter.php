@@ -43,9 +43,9 @@ use const PHP_EOL;
  */
 final class LogStreamWriter implements LogWriterInterface
 {
-    private const FILE_SCHEME = 'file://';
-    private const LOCALHOST = 'localhost';
-    private const WINDOWS_DRIVE_PATH = '#\\A/[A-Za-z]:/#';
+    private const string FILE_SCHEME = 'file://';
+    private const string LOCALHOST = 'localhost';
+    private const string WINDOWS_DRIVE_PATH = '#\\A/[A-Za-z]:/#';
 
     public function __construct(private string $stream = 'php://stdout')
     {
@@ -54,7 +54,7 @@ final class LogStreamWriter implements LogWriterInterface
     #[Override]
     public function write(LogJson $log): void
     {
-        if ($log->records === []) {
+        if ($log->isEmpty()) {
             return; // nothing was recorded
         }
 
