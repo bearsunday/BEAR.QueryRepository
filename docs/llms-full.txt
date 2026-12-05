@@ -203,16 +203,16 @@ An embedded child need not be cached for its declarations to reach the page. Whe
 
 ### QueryRepositoryModule
 
-Base module: binds the core with a `NullAdapter` store (nothing is kept), a `NullPurger` and the cache log off, and installs the `#[Cacheable]` and donut interceptors. Storage and CDN modules replace its defaults: `$module->override(new StorageRedisDsnModule(...))`.
+Base module: binds the core with a `NullAdapter` store (nothing is kept), a `NullPurger` and the cache log off, and installs the `#[Cacheable]` and donut interceptors. Storage and CDN modules replace its defaults: `$module->override(new StorageRedisEnvModule('REDIS_DSN'))` or `$module->override(new StoragePdoModule('CACHE_PDO_DSN'))`.
 
-### StorageRedisDsnModule
+### StorageRedisEnvModule
 
-Configures Redis-backed storage.
+Configures Redis-backed storage, reading the DSN from an environment variable at runtime via `Ray\Di\EnvProvider` so credentials are never compiled into DI scripts. (`StorageRedisDsnModule` is deprecated for the same wiring with an inline DSN.)
 
 ```php
-use BEAR\QueryRepository\StorageRedisDsnModule;
+use BEAR\QueryRepository\StorageRedisEnvModule;
 
-new StorageRedisDsnModule('redis://localhost:6379');
+new StorageRedisEnvModule('REDIS_DSN');
 // optional: $options, $defaultLifetime, $marshallingOptions
 // empty $marshallingOptions compress values with deflate; given options are used as they are, and ['enabled' => false] stores values uncompressed
 ```
@@ -225,6 +225,24 @@ Redis settings:
 - `allkeys-*` evicts every key of the instance, so give the cache a Redis of its own.
 - No periodic `prune()` is needed.
 - Without `maxmemory`, nothing is evicted: each distinct URI, a query string never seen before included, holds an entry for its lifetime and a tag until it is invalidated or a year has passed.
+
+### StoragePdoModule
+
+Configures persistent PDO-backed storage via Symfony 8.2's `PdoTagAwareAdapter` (requires `ext-pdo` and `symfony/cache ^8.2`). Reads are a single primary-key `SELECT` and tag invalidations physically delete rows from `cache_items`.
+
+```php
+use BEAR\QueryRepository\StoragePdoModule;
+
+new StoragePdoModule('CACHE_PDO_DSN');
+// optional: $usernameEnv, $passwordEnv, $options, $defaultLifetime (default 8640000; pass 0 for no expiry), $marshallingOptions
+```
+
+PDO settings:
+
+- DSN and optional username/password are read from environment variables at runtime via `Ray\Di\EnvProvider`.
+- Tables (`cache_items` and `cache_tags`) are created on first save when the DB user has `CREATE TABLE` permission; in production without DDL grants, create them ahead of time.
+- Schedule periodic `prune()` calls on the pool to clean orphaned `cache_tags` rows left after `invalidateTags()`.
+- An unreachable database degrades cached GET requests (serving 200 without cache) and throws `CacheStoreException` on direct writes.
 
 ### StorageMemcachedModule
 

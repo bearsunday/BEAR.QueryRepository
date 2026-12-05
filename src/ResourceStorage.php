@@ -21,6 +21,7 @@ use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use Ray\Di\Di\Set;
 use Ray\Di\ProviderInterface;
+use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
 use Throwable;
 
@@ -306,7 +307,18 @@ final class ResourceStorage implements ResourceStorageInterface
                 $item->expiresAfter($ttl);
             }
 
-            return $this->roPool->save($item);
+            if ($this->roPool->save($item)) {
+                return true;
+            }
+
+            // Native tag-aware adapters (e.g. PdoTagAwareAdapter) write the item before its tag rows, so a
+            // failed tag write can leave an untagged entry behind. TagAwareAdapter verifies tag versions on
+            // read, so skipping cleanup avoids extra round trips when its backend is unreachable.
+            if (! $this->roPool instanceof TagAwareAdapter) {
+                $this->roPool->deleteItem($key);
+            }
+
+            return false;
         });
     }
 

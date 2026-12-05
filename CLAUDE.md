@@ -106,13 +106,13 @@ composer build
 - Installs CacheableModule and DonutCacheModule
 - Binds cache storage adapters (defaults to NullAdapter)
 
-**StorageRedisDsnModule** (`src/StorageRedisDsnModule.php`)
-- Configures Redis-backed storage using DSN
-- Supports marshaller configuration (default or deflate compression)
+**StorageRedisEnvModule** (`src/StorageRedisEnvModule.php`)
+- Configures Redis-backed storage resolving the DSN from an environment variable at runtime via `Ray\Di\EnvProvider` (replaces deprecated `StorageRedisDsnModule`)
+- Supports marshaller configuration (default deflate compression or uncompressed)
 - Example usage:
 ```php
-new StorageRedisDsnModule(
-    dsn: 'redis://localhost:6379',
+new StorageRedisEnvModule(
+    dsnEnv: 'REDIS_DSN',
     marshallingOptions: [
         'enabled' => true,
         'type' => 'deflate',
@@ -120,6 +120,11 @@ new StorageRedisDsnModule(
     ]
 );
 ```
+
+**StoragePdoModule** (`src/StoragePdoModule.php`)
+- Configures persistent PDO-backed storage via Symfony 8.2's `PdoTagAwareAdapter` (1 PK `SELECT` on GET, physical `DELETE` on tag invalidation)
+- Resolves DSN and optional username/password from environment variables via `Ray\Di\EnvProvider`
+- Defaults `$defaultLifetime` to 8,640,000 seconds (100 days; pass `0` for no expiry); schedule periodic `prune()` to clean orphaned `cache_tags` rows
 
 **StorageMemcachedModule** (`src/StorageMemcachedModule.php`)
 - Configures Memcached-backed storage
