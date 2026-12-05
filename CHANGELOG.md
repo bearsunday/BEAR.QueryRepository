@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On a concurrent runtime (RoadRunner, a Swoole coroutine) the log modules record nothing; a second logger and one restored from a compiled application recorded sessions that nothing flushed.
 - `ResourceDonut::create()` puts the embedded requests back in `$ro->body` once a `#[CacheableResponse]` or `#[DonutCache]` page is rendered; a page stored as a template kept the internal `DonutRequest` wrappers there, which hid its holes from a later `putStatic()`/`putDonut()` of that page.
 - A direct `ResourceStorage::invalidateTags()` opens its `manual_invalidate` scope before it invalidates the pool and purges the CDN: a `pool_error` logged meanwhile is inside the scope that names the tags, and a pool that throws closes it as `failed`.
+- A write whose resource holds `$code` as a string, such as `'500'`, closes its `command` scope with the integer code; it threw a `TypeError`.
 
 ## [Unreleased]
 
@@ -49,10 +50,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Behaviour change**: a write opens one `command` log scope, whose entry carries `method` and `annotations` only; a reader of the log that reads `source` has to drop it.
 - **Behaviour change**: `#[NoHttpCache]` sets `Cache-Control: private, no-store, no-cache, must-revalidate` on a response of any status, so a CDN does not store a redirect or a 404 it answers; it was set on a 200 only. `#[HttpCache]` still sets a 200 only.
 
+### Deprecated
+- `ResourceStorageInterface::hasEtag()`: call `validatedEntry()`. A storage of your own still has to implement it.
+- `#[EtagPool]`: nothing reads the qualifier. Remove a binding of your own.
+
 ### Removed
 - The deprecated `HttpCacheInject`, `StorageMemcachedEtagModule`, the qualifiers `#[CacheEngine]`, `#[Memcache]` and `#[Redis]`, and the exceptions `RedisConnectionException` and `ResourceStorageUnserializeException`. Use constructor injection and `StorageMemcachedModule`.
-- `ResourceStorageInterface::hasEtag()`, `saveEtag()` and `deleteEtag()`, and `ScopedValidatorInterface`: a storage answers a conditional request with `validatedEntry()`, which a storage of your own must now implement. Purge with `invalidateTags()`.
-- `#[EtagPool]` and its binding, `#[KnownTagTtl]`, and `Cacheable::$update`, which nothing read. Remove a binding or an `update:` argument of your own.
+- `ResourceStorageInterface::saveEtag()` and `deleteEtag()`, and `ScopedValidatorInterface`: a storage answers a conditional request with `validatedEntry()`, which a storage of your own must now implement. Purge with `invalidateTags()`.
+- The binding of `#[EtagPool]`, `#[KnownTagTtl]`, and `Cacheable::$update`, which nothing read. Remove an `update:` argument of your own.
 - `DonutRepositoryInterface::purge()`: call `QueryRepositoryInterface::purge()`.
 - `DependencySkippedContext::NO_ETAG_OR_SURROGATE_KEY` and the `dependency_skipped` schema value `no_etag_or_surrogate_key`, which nothing emits.
 - `#[DependsOn]` on a row class, added in 1.20.0: declare it on `onGet()` with `key` naming the top-level body key that holds the rows; rows nested deeper are not read. A declaration left on a class is not read; PHPStan and Psalm report it.

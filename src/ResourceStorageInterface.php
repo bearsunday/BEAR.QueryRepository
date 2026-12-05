@@ -19,6 +19,13 @@ interface ResourceStorageInterface
     public function validatedEntry(string $ifNoneMatch, AbstractUri|null $uri = null): ResourceState|null;
 
     /**
+     * @param string $etag If-None-Match field value: quoted entity-tag(s), weak validator, or bare legacy token
+     *
+     * @deprecated Use validatedEntry() instead
+     */
+    public function hasEtag(string $etag): bool;
+
+    /**
      * Return cached resource state
      */
     public function get(AbstractUri $uri): ResourceState|null;
