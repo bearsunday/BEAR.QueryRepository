@@ -278,6 +278,14 @@ class QueryRepositoryTest extends TestCase
         $this->assertInstanceOf(Repository::class, $unserilizedRepository);
     }
 
+    public function testSerializableWithARecordingLogger(): void
+    {
+        $restored = unserialize(serialize($this->repository));
+
+        $this->assertInstanceOf(Repository::class, $restored);
+        $this->assertTrue($restored->purge(new Uri('app://self/user?id=1')));
+    }
+
     public function testRuntimePrivateResponseSkipsStoreAndOrdinaryResponsesStillStore(): void
     {
         // Ordinary (no runtime Cache-Control) responses store and hit normally.

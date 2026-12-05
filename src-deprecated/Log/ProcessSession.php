@@ -11,6 +11,7 @@ use Override;
  * One session for the whole process: the request in progress under PHP-FPM and the CLI
  *
  * @internal
+ * @deprecated No longer used: the log modules record with one logger per process and flush it with {@see LogFlush}.
  */
 final class ProcessSession implements SessionStoreInterface
 {

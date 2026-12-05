@@ -168,15 +168,16 @@ error.
 
 The side-channel stays a side-channel by construction: since
 koriym/semantic-logger 0.9 the logger is total — it never throws, and records
-protocol misuse as in-band `semantic_logger_error` diagnostics — and the sink
+protocol misuse as in-band `semantic_logger_error` diagnostics — and the flush
 reports a destination that fails instead of raising, so neither a logging failure
 nor a full disk changes how the request ended, and neither can hide.
 
 Two states remain where the log is partial, and both are declared rather than
-denied: on a host the sink can prove is concurrent it refuses to record at all,
+denied: on a host the log module can prove is concurrent it refuses to record at all,
 and on one it cannot detect (a Swoole worker built at boot, FrankenPHP worker
 mode, ReactPHP, Amp, a long-lived CLI consumer) sessions accumulate and interleave
-until the operator binds a request-scoped sink. In production, a third: the
+until the operator binds a request- or coroutine-scoped logger and flushes at each
+request's end. In production, a third: the
 retention policy drops healthy reads, so absence stops meaning "the code decided
 not to" and starts meaning "not kept" — the reading rules that depend on absence
 are development-time ones. See [what-the-log-proves.md](what-the-log-proves.md).

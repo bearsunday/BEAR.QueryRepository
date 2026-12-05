@@ -17,8 +17,7 @@ use BEAR\QueryRepository\Log\Context\PreWriteCleanupContext;
 use BEAR\QueryRepository\Log\Context\PutSkippedContext;
 use BEAR\QueryRepository\Log\Context\SaveValueContext;
 use BEAR\QueryRepository\Log\KeepMutationsAndFailures;
-use BEAR\QueryRepository\Log\ProcessSession;
-use BEAR\QueryRepository\Log\SafeSemanticLogger;
+use BEAR\QueryRepository\Log\TopLevelLogger;
 use Koriym\SemanticLogger\CloseEntry;
 use Koriym\SemanticLogger\LogJson;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
@@ -39,7 +38,7 @@ class RetentionPolicyTest extends TestCase
     protected function setUp(): void
     {
         $this->policy = new KeepMutationsAndFailures();
-        $this->logger = new SafeSemanticLogger(null, new ProcessSession());
+        $this->logger = new TopLevelLogger();
     }
 
     public function testAHealthyReadIsDropped(): void

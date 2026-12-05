@@ -346,7 +346,7 @@ tags, CDN header values and raw exception text. Treat a written session as an ap
 every request emits `cache_error` and retention rises to 100%.
 
 Decorating changes what the bound writer gets. To hand each session to one more destination, add a
-writer to the `LogWriterInterface` set instead: the sink flushes once and passes the same session to
+writer to the `LogWriterInterface` set instead: the log module flushes once and passes the same session to
 the bound writer, then to each added writer in the order added; a writer that throws is reported to
 `error_log()` and the rest still get the session. An added writer gets every session unfiltered —
 the retention policy and any decorator apply to the bound writer only — so it scrubs and samples for

@@ -13,10 +13,10 @@ use Override;
 use function count;
 
 /**
- * Test double: a TopLevelAware logger that is NOT SafeSemanticLogger
+ * Test double: a TopLevelAware logger that is NOT TopLevelLogger
  *
  * Proves manual-scope rooting is granted by the TopLevelAwareInterface
- * capability, not by the concrete SafeSemanticLogger class. Records every
+ * capability, not by the concrete TopLevelLogger class. Records every
  * context like RecordingSemanticLogger and tracks open/close depth for
  * isTopLevel().
  */
@@ -66,7 +66,7 @@ final class RecordingTopLevelAwareLogger implements SemanticLoggerInterface, Top
     #[Override]
     public function flush(array $links = []): LogJson
     {
-        $this->depth = 0; // a flush ends the session, as SafeSemanticLogger's does
+        $this->depth = 0; // a flush ends the session, as TopLevelLogger's does
 
         return new LogJson(self::SEMANTIC_LOG_SCHEMA_URL, [], $links);
     }

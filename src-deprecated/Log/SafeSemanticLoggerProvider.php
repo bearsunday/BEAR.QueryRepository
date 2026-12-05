@@ -21,6 +21,7 @@ use Ray\Di\ProviderInterface;
  *
  * @implements ProviderInterface<SemanticLoggerInterface>
  * @internal
+ * @deprecated No longer used: the log modules record with one logger per process and flush it with {@see LogFlush}.
  */
 final class SafeSemanticLoggerProvider implements ProviderInterface
 {
