@@ -70,30 +70,12 @@ final class ConditionalRequest
         string|null $ifNoneMatch,
         array $server,
     ): bool {
-        if ($ifNoneMatch === null) {
-            $this->validated = [];
-
-            return false;
-        }
-
         return $this->answer($ifNoneMatch, null, $this->requestUri($server));
     }
 
-    /**
-     * A validator issued for another URI is not this representation's, so the request is
-     * answered in full.
-     *
-     * @param array<array-key, mixed> $server
-     */
-    public function isNotModifiedFor(
-        AbstractUri $uri,
-        string|null $ifNoneMatch,
-        array $server,
-    ): bool {
-        if ($ifNoneMatch === null) {
-            return $this->isNotModified($ifNoneMatch, $server);
-        }
-
+    /** A validator issued for another URI is not this representation's, so the request is answered in full. */
+    public function isNotModifiedFor(AbstractUri $uri, string|null $ifNoneMatch): bool
+    {
         return $this->answer($ifNoneMatch, $uri, (string) $uri);
     }
 
@@ -102,23 +84,32 @@ final class ConditionalRequest
      *
      * @param string $asked the URI a failed read is recorded against
      */
-    private function answer(string $ifNoneMatch, AbstractUri|null $uri, string $asked): bool
+    private function answer(string|null $ifNoneMatch, AbstractUri|null $uri, string $asked): bool
     {
-        // What answering without running the resource cost: this is the whole request on a hit.
-        $openId = $this->logger->open(new ConditionalRequestContext($ifNoneMatch));
-        $start = hrtime(true);
-        try {
-            $hit = $this->validate($ifNoneMatch, $uri);
-        } catch (CacheStoreException $e) {
-            $this->failure->record($asked, 'read', $e);
-            $this->logger->close(new CacheMissContext('etag', round((hrtime(true) - $start) / 1_000_000, 3)), $openId);
-            $this->failure->warn($e);
+        if ($ifNoneMatch === null) {
+            $this->validated = [];
 
             return false;
         }
 
-        $durationMs = round((hrtime(true) - $start) / 1_000_000, 3);
-        $this->logger->close($hit ? new CacheHitContext('etag', $durationMs) : new CacheMissContext('etag', $durationMs), $openId);
+        // What answering without running the resource cost: this is the whole request on a hit.
+        $openId = $this->logger->open(new ConditionalRequestContext($ifNoneMatch));
+        $start = hrtime(true);
+        $hit = false;
+        $failed = null;
+        try {
+            $hit = $this->validate($ifNoneMatch, $uri);
+        } catch (CacheStoreException $e) {
+            $failed = $e;
+            $this->failure->record($asked, 'read', $e);
+        } finally {
+            $durationMs = round((hrtime(true) - $start) / 1_000_000, 3);
+            $this->logger->close($hit ? new CacheHitContext('etag', $durationMs) : new CacheMissContext('etag', $durationMs), $openId);
+        }
+
+        if ($failed !== null) {
+            $this->failure->warn($failed);
+        }
 
         return $hit;
     }
