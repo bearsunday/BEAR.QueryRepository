@@ -95,8 +95,24 @@ final class KeepMutationsAndFailures implements RetentionPolicyInterface
         }
 
         $children = $node['log'] ?? null;
+        if (is_array($children) && $this->hasNotableLog($children)) {
+            return true;
+        }
+
+        $close = $node['close'] ?? null;
+
+        return is_array($close) && $this->isNotable($close);
+    }
+
+    /**
+     * @param array<mixed, mixed> $children
+     *
+     * @psalm-suppress MixedAssignment reading a decoded tree: see the class note
+     */
+    private function hasNotableLog(array $children): bool
+    {
         $previous = null;
-        foreach (is_array($children) ? $children : [] as $child) {
+        foreach ($children as $child) {
             if (! is_array($child)) {
                 continue;
             }
@@ -118,9 +134,7 @@ final class KeepMutationsAndFailures implements RetentionPolicyInterface
             }
         }
 
-        $close = $node['close'] ?? null;
-
-        return is_array($close) && $this->isNotable($close);
+        return false;
     }
 
     /**

@@ -14,7 +14,7 @@ final class QueryParameterTest extends TestCase
         $parameters = (new ReflectionFunction(static fn (int $userId, int $URLValue, int $token): int => $userId + $URLValue + $token))->getParameters();
         $snakeNames = [];
         foreach ($parameters as $parameter) {
-            $snakeNames[] = (new QueryParameter($parameter))->snakeName;
+            $snakeNames[] = (new QueryParameter($parameter, false))->snakeName;
         }
 
         $this->assertSame(['user_id', 'u_r_l_value', 'token'], $snakeNames);

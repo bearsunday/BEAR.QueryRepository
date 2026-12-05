@@ -25,7 +25,7 @@ final readonly class QueryParameter
     /** @param bool $isBound whether #[ResourceParam] fills it from another resource */
     public function __construct(
         private ReflectionParameter $parameter,
-        public bool $isBound = false,
+        public bool $isBound,
     ) {
         $this->name = $parameter->name;
         $this->snakeName = ltrim(strtolower((string) preg_replace('/[A-Z]/', '_\0', $parameter->name)), '_');

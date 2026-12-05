@@ -105,7 +105,7 @@ final readonly class RefreshAnnotatedCommand
                 continue;
             }
 
-            $queryParameter = new QueryParameter($parameter);
+            $queryParameter = new QueryParameter($parameter, false);
             $query += [$queryParameter->name => $arguments[$position]];
             $query += [$queryParameter->snakeName => $arguments[$position]];
         }
