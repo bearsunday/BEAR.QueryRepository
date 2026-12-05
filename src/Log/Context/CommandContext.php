@@ -11,8 +11,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class CommandContext extends AbstractContext
 {
-    public const TYPE = 'command';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/command.json';
+    public const string TYPE = 'command';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/command.json';
 
     /** @param list<array{class: string, uri: string}> $annotations */
     public function __construct(

@@ -22,10 +22,10 @@ use function strtolower;
 final class UnsafeMethodMatcher extends AbstractMatcher
 {
     /** Lowercased, as PHP method names are case-insensitive */
-    private const POST = 'onpost';
+    private const string POST = 'onpost';
 
     /** Lowercased, as PHP method names are case-insensitive */
-    private const WRITES = ['onput', self::POST, 'onpatch', 'ondelete'];
+    private const array WRITES = ['onput', self::POST, 'onpatch', 'ondelete'];
 
     /** Whether the method is the POST handler, in any letter case */
     public function isPost(ReflectionMethod $method): bool

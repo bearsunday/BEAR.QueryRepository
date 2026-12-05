@@ -13,8 +13,8 @@ use Override;
  */
 final class ManualPurgeResultContext extends AbstractContext implements JsonSerializable
 {
-    public const TYPE = 'manual_purge_result';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/manual_purge_result.json';
+    public const string TYPE = 'manual_purge_result';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/manual_purge_result.json';
 
     public function __construct(
         public readonly bool $purged,

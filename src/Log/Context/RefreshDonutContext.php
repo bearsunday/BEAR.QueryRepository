@@ -11,8 +11,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class RefreshDonutContext extends AbstractContext
 {
-    public const TYPE = 'refresh_donut';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/refresh_donut.json';
+    public const string TYPE = 'refresh_donut';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/refresh_donut.json';
 
     public function __construct(
         public readonly string $uri,

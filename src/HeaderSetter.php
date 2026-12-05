@@ -19,7 +19,7 @@ use function trim;
 final readonly class HeaderSetter
 {
     /** The headers that give a CDN a lifetime; a CDN given one ignores Cache-Control (RFC 9213 §2.2) */
-    public const CDN_LIFETIME_HEADERS = [
+    public const array CDN_LIFETIME_HEADERS = [
         Header::CDN_CACHE_CONTROL,
         FastlyCacheControlHeaderSetter::CDN_CACHE_CONTROL_HEADER,
         AkamaiCacheControlHeaderSetter::CDN_CACHE_CONTROL_HEADER,
@@ -29,13 +29,13 @@ final readonly class HeaderSetter
      * The CDN-facing headers this package's setters write, lifetime and purge keys. A custom
      * CdnCacheControlHeaderSetterInterface that writes another header name is not among them.
      */
-    public const CDN_FACING_HEADERS = [
+    public const array CDN_FACING_HEADERS = [
         ...self::CDN_LIFETIME_HEADERS,
         ...self::CDN_KEY_HEADERS,
     ];
 
     /** The headers a CDN indexes responses under for key-based purging */
-    public const CDN_KEY_HEADERS = [
+    public const array CDN_KEY_HEADERS = [
         Header::SURROGATE_KEY,
         AkamaiCacheControlHeaderSetter::PURGE_KEYS,
     ];
@@ -44,7 +44,7 @@ final readonly class HeaderSetter
      * A write can replace a page at any time, so a browser revalidates it every time instead of reusing it for a
      * lifetime guessed from Last-Modified; a CDN follows its own lifetime
      */
-    private const REVALIDATE = 'max-age=0';
+    private const string REVALIDATE = 'max-age=0';
 
     public function __construct(
         private EtagSetterInterface $etagSetter,

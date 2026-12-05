@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Requires PHP 8.3 or later.
+- Requires `koriym/semantic-logger` 0.12 or later; custom loggers opt into manual-call scope rooting with `Koriym\SemanticLogger\TopLevelAwareInterface`. `Log\TopLevelAwareInterface` extends it and is deprecated, so a logger implementing it works as before.
 - **Behaviour change**: `StorageRedisDsnModule` compresses stored values with deflate when `$marshallingOptions` is empty; pass `['enabled' => false]` to store them uncompressed. The package now requires `ext-zlib`.
 - **Behaviour change**: `StorageRedisDsnModule` connects to Redis on first use, so building the application, as a compile does, needs no Redis, and a store that is down is logged as `pool_error` per request instead of failing the boot. Pass `['lazy' => false]` to connect when the pool is built. The package now requires `symfony/cache` 6.4.12 or later: earlier lazy connections fail to load with ext-redis 6.3.
 - **Behaviour change**: `StorageRedisDsnModule` saves every key, tags included, with a lifetime, on a `TagAwareAdapter` over a `RedisAdapter`: Redis frees each key by expiry or eviction, no `prune()` is needed, and reading an entry takes two round trips to Redis. Set `maxmemory` with `maxmemory-policy volatile-lru` or `allkeys-lru`.

@@ -20,7 +20,7 @@ use function count;
  */
 final class RecordingSemanticLogger implements SemanticLoggerInterface
 {
-    private const SEMANTIC_LOG_SCHEMA_URL = 'https://koriym.github.io/Koriym.SemanticLogger/schemas/semantic-log.json';
+    private const string SEMANTIC_LOG_SCHEMA_URL = 'https://koriym.github.io/Koriym.SemanticLogger/schemas/semantic-log.json';
 
     /** @var list<AbstractContext> */
     public array $opens = [];

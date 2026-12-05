@@ -12,12 +12,12 @@ use BEAR\QueryRepository\Log\Context\SaveDonutContext;
 use BEAR\QueryRepository\Log\Context\SaveDonutViewContext;
 use BEAR\QueryRepository\Log\Context\SaveValueContext;
 use BEAR\QueryRepository\Log\Context\SaveViewContext;
-use BEAR\QueryRepository\Log\TopLevelAwareInterface;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\ResourceObject;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
+use Koriym\SemanticLogger\TopLevelAwareInterface;
 use Override;
 use Ray\Di\Di\Set;
 use Ray\Di\ProviderInterface;
@@ -53,18 +53,18 @@ final class ResourceStorage implements ResourceStorageInterface
     /**
      * Resource object cache prefix
      */
-    private const KEY_RO = 'ro-';
+    private const string KEY_RO = 'ro-';
 
     /**
      * Resource static cache prefix
      */
-    private const KEY_DONUT = 'donut-';
+    private const string KEY_DONUT = 'donut-';
 
     /**
      * CDN status when the purge did not throw, indexed by (int) no-CDN:
      * [0] a configured purger ran -> "purged", [1] NullPurger -> "skipped"
      */
-    private const CDN_OK_STATUS = ['purged', 'skipped'];
+    private const array CDN_OK_STATUS = ['purged', 'skipped'];
 
     /** @var ProviderInterface<TagAwareAdapterInterface> */
     private ProviderInterface $roPoolProvider;

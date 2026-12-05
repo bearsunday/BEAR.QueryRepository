@@ -13,7 +13,7 @@ use function sprintf;
 /** @internal */
 final class FastlyCacheControlHeaderSetter implements CdnCacheControlHeaderSetterInterface
 {
-    public const CDN_CACHE_CONTROL_HEADER = 'Surrogate-Control';
+    public const string CDN_CACHE_CONTROL_HEADER = 'Surrogate-Control';
 
     #[Override]
     public function __invoke(ResourceObject $ro, int|null $sMaxAge): void

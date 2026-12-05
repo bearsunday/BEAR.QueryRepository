@@ -35,31 +35,31 @@ class DonutMaterialDependencyTest extends TestCase
 {
     use SemanticLogTreeTrait;
 
-    private const PAGE_WITH_CACHEABLE_MATERIAL = 'page://self/html/donut-cache-with-material';
-    private const CACHEABLE_MATERIAL_CHILD = 'page://self/html/comment';
-    private const CACHEABLE_MATERIAL_CHILD_URI_TAG = '_html_comment_';
-    private const CACHEABLE_MATERIAL_CHILD_SURROGATE_KEY = 'comment01';
+    private const string PAGE_WITH_CACHEABLE_MATERIAL = 'page://self/html/donut-cache-with-material';
+    private const string CACHEABLE_MATERIAL_CHILD = 'page://self/html/comment';
+    private const string CACHEABLE_MATERIAL_CHILD_URI_TAG = '_html_comment_';
+    private const string CACHEABLE_MATERIAL_CHILD_SURROGATE_KEY = 'comment01';
 
-    private const PAGE_WITH_DONUT_MATERIAL = 'page://self/html/donut-cache-with-donut-child-material';
-    private const DONUT_MATERIAL_CHILD = 'page://self/html/donut-material-child';
-    private const DONUT_MATERIAL_CHILD_URI_TAG = '_html_donut-material-child_';
+    private const string PAGE_WITH_DONUT_MATERIAL = 'page://self/html/donut-cache-with-donut-child-material';
+    private const string DONUT_MATERIAL_CHILD = 'page://self/html/donut-material-child';
+    private const string DONUT_MATERIAL_CHILD_URI_TAG = '_html_donut-material-child_';
 
-    private const PAGE_WITH_TAGGED_HEADER_HOLE = 'page://self/html/donut-cache-with-tagged-header-hole';
-    private const TAGGED_HEADER_CHILD = 'page://self/html/tagged-header-default-child';
-    private const TAGGED_HEADER_CHILD_URI_TAG = '_html_tagged-header-default-child_';
-    private const TAGGED_HEADER_CHILD_SURROGATE_KEY = 'tagged-header-default-child';
+    private const string PAGE_WITH_TAGGED_HEADER_HOLE = 'page://self/html/donut-cache-with-tagged-header-hole';
+    private const string TAGGED_HEADER_CHILD = 'page://self/html/tagged-header-default-child';
+    private const string TAGGED_HEADER_CHILD_URI_TAG = '_html_tagged-header-default-child_';
+    private const string TAGGED_HEADER_CHILD_SURROGATE_KEY = 'tagged-header-default-child';
 
-    private const PAGE_WITH_MUTABLE_HOLE = 'page://self/html/donut-cache-with-mutable-hole';
-    private const MUTABLE_CHILD = 'page://self/html/mutable-comment';
+    private const string PAGE_WITH_MUTABLE_HOLE = 'page://self/html/donut-cache-with-mutable-hole';
+    private const string MUTABLE_CHILD = 'page://self/html/mutable-comment';
 
-    private const PAGE_WITH_MUTABLE_MATERIAL = 'page://self/html/donut-cache-with-mutable-material';
-    private const PAGE_READING_UNTAGGED_CHILD = 'page://self/html/counter-donut';
+    private const string PAGE_WITH_MUTABLE_MATERIAL = 'page://self/html/donut-cache-with-mutable-material';
+    private const string PAGE_READING_UNTAGGED_CHILD = 'page://self/html/counter-donut';
 
-    private const PAGE_RESPONSE_WITH_MUTABLE_MATERIAL = 'page://self/html/cacheable-response-with-material';
+    private const string PAGE_RESPONSE_WITH_MUTABLE_MATERIAL = 'page://self/html/cacheable-response-with-material';
 
-    private const PAGE_WITH_PLAIN_ETAG_MATERIAL = 'page://self/html/donut-cache-with-plain-etag-material';
-    private const PLAIN_ETAG_MATERIAL_CHILD = 'page://self/html/plain-cacheable-child';
-    private const PLAIN_ETAG_MATERIAL_CHILD_URI_TAG = '_html_plain-cacheable-child_';
+    private const string PAGE_WITH_PLAIN_ETAG_MATERIAL = 'page://self/html/donut-cache-with-plain-etag-material';
+    private const string PLAIN_ETAG_MATERIAL_CHILD = 'page://self/html/plain-cacheable-child';
+    private const string PLAIN_ETAG_MATERIAL_CHILD_URI_TAG = '_html_plain-cacheable-child_';
 
     private ResourceInterface $resource;
     private QueryRepositoryInterface $queryRepository;

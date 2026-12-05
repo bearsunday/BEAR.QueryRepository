@@ -15,9 +15,9 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class DependencySkippedContext extends AbstractContext
 {
-    public const TYPE = 'dependency_skipped';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/dependency_skipped.json';
-    public const NO_BODY = 'no_body';
+    public const string TYPE = 'dependency_skipped';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/dependency_skipped.json';
+    public const string NO_BODY = 'no_body';
 
     public function __construct(
         public readonly string $parent,

@@ -21,7 +21,7 @@ use function trim;
 final class EntityTags
 {
     /** Entity-tag: optional weak indicator, then a quoted opaque-tag or a bare legacy token */
-    private const ENTITY_TAG_PATTERN = '(?:W\/)?"[^"]*"|[^,"]+';
+    private const string ENTITY_TAG_PATTERN = '(?:W\/)?"[^"]*"|[^,"]+';
 
     /** @return list<string> */
     public function of(string $fieldValue): array

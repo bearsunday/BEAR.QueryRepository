@@ -48,8 +48,8 @@ use const JSON_UNESCAPED_UNICODE;
  */
 final class LogFileWriter implements LogWriterInterface
 {
-    public const LATEST = 'latest.json';
-    private const SESSION_GLOB = '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]-*.json';
+    public const string LATEST = 'latest.json';
+    private const string SESSION_GLOB = '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]-*.json';
 
     /**
      * @param int                     $keep  number of timestamped files to retain (the oldest are removed)

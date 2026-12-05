@@ -20,8 +20,8 @@ use Override;
  */
 final class InvalidateContext extends AbstractContext implements JsonSerializable
 {
-    public const TYPE = 'invalidate';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/invalidate.json';
+    public const string TYPE = 'invalidate';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/invalidate.json';
 
     /**
      * @param list<string>                $tags

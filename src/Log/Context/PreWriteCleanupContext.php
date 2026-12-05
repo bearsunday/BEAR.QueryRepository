@@ -18,8 +18,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class PreWriteCleanupContext extends AbstractContext
 {
-    public const TYPE = 'pre_write_cleanup';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/pre_write_cleanup.json';
+    public const string TYPE = 'pre_write_cleanup';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/pre_write_cleanup.json';
 
     public function __construct(
         public readonly string $uri,
