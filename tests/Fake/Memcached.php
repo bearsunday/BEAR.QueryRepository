@@ -12,5 +12,16 @@ if (! class_exists(\Memcached::class)) {
         {
             return true;
         }
+
+        public function getOption(int $option): mixed
+        {
+            return false;
+        }
+
+        /** @return list<array{host: string, port: int, type: string}> */
+        public function getServerList(): array
+        {
+            return [];
+        }
     }
 }

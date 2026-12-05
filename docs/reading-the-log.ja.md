@@ -220,7 +220,7 @@ purge するとビューが落ち、次の read は `cache_hit{layer: donut-view
 
 **`requestedTtl` は要求した値で、ストアがどうしたかではありません。** `0`/`null` は「このパッケージは
 期限を設定しなかった」— つまり無効化が届くまで生きるはず、という意図です。それが可能かはバックエンドが
-決めます。`StorageRedisDsnModule` は期限なしで保存されたエントリに `$defaultLifetime` 秒(既定は
+決めます。`StorageRedisEnvModule`(および非推奨の `StorageRedisDsnModule`)は期限なしで保存されたエントリに `$defaultLifetime` 秒(既定は
 8640000 秒、100 日)を与えます — `volatile-*` の Redis が退避できるようにするためです。タグにも期限があり、そのタグを
 作った保存から 31536000 秒(1 年)で切れます。あとの保存では延びず、タグが 1 つでも切れたエントリは
 ミスとして読まれます。実効寿命はデプロイ側の事実なので、ストアで読んでください。Redis なら、エントリの

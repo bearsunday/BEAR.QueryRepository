@@ -23,7 +23,7 @@
         "psr/cache": "^1.0 || ^2.0 || ^3.0",
         "psr/log": "^2.0 || ^3.0",
         "ray/aop": "^2.19.1",
-        "ray/di": "^2.23",
+        "ray/di": "^2.25",
         "ray/psr-cache-module": "^1.6",
         "symfony/cache": "^6.4.12 || ^7.3 || ^8.0",
         "symfony/polyfill-php83": "^v1.32.0"
@@ -42,6 +42,7 @@
         "ray/compiler": "<1.17"
     },
     "suggest": {
+        "ext-pdo": "Required for PDO cache storage backend (StoragePdoModule, requires symfony/cache ^8.2)",
         "ext-redis": "Required for Redis cache storage backend",
         "ext-memcached": "Required for Memcached cache storage backend",
         "bear/fastly-module": "Required for FastlyModule (Fastly CDN purge)"

@@ -203,16 +203,16 @@ An embedded child need not be cached for its declarations to reach the page. Whe
 
 ### QueryRepositoryModule
 
-Base module: binds the core with a `NullAdapter` store (nothing is kept), a `NullPurger` and the cache log off, and installs the `#[Cacheable]` and donut interceptors. Storage and CDN modules replace its defaults: `$module->override(new StorageRedisDsnModule(...))`.
+Base module: binds the core with a `NullAdapter` store (nothing is kept), a `NullPurger` and the cache log off, and installs the `#[Cacheable]` and donut interceptors. Storage and CDN modules replace its defaults: `$module->override(new StorageRedisEnvModule('REDIS_DSN'))` or `$module->override(new StoragePdoModule('CACHE_PDO_DSN'))`.
 
-### StorageRedisDsnModule
+### StorageRedisEnvModule
 
-Configures Redis-backed storage.
+Configures Redis-backed storage, reading the DSN from an environment variable at runtime via `Ray\Di\EnvProvider` so credentials are never compiled into DI scripts. (`StorageRedisDsnModule` is deprecated for the same wiring with an inline DSN.)
 
 ```php
-use BEAR\QueryRepository\StorageRedisDsnModule;
+use BEAR\QueryRepository\StorageRedisEnvModule;
 
-new StorageRedisDsnModule('redis://localhost:6379');
+new StorageRedisEnvModule('REDIS_DSN');
 // optional: $options, $defaultLifetime, $marshallingOptions
 // empty $marshallingOptions compress values with deflate; given options are used as they are, and ['enabled' => false] stores values uncompressed
 ```
@@ -226,14 +226,33 @@ Redis settings:
 - No periodic `prune()` is needed.
 - Without `maxmemory`, nothing is evicted: each distinct URI, a query string never seen before included, holds an entry for its lifetime and a tag until it is invalidated or a year has passed.
 
-### StorageMemcachedModule
+### StoragePdoModule
 
-Configures Memcached-backed storage.
+Configures persistent PDO-backed storage via Symfony 8.2's `PdoTagAwareAdapter` (requires `ext-pdo` and `symfony/cache ^8.2`). Reads are a single primary-key `SELECT` and tag invalidations physically delete rows from `cache_items`.
 
 ```php
-use BEAR\QueryRepository\StorageMemcachedModule;
+use BEAR\QueryRepository\StoragePdoModule;
 
-new StorageMemcachedModule('mem1.example.com:11211:33,mem2.example.com:11211:67'); // {host}:{port}[:{weight}], comma-separated
+new StoragePdoModule('CACHE_PDO_DSN');
+// optional: $usernameEnv, $passwordEnv, $options, $defaultLifetime (default 8640000; pass 0 for no expiry), $marshallingOptions
+```
+
+PDO settings:
+
+- DSN and optional username/password are read from environment variables at runtime via `Ray\Di\EnvProvider`.
+- Tables (`cache_items` and `cache_tags`) are created on first save when the DB user has `CREATE TABLE` permission; in production without DDL grants, create them ahead of time.
+- Schedule periodic `prune()` calls on the pool to clean orphaned `cache_tags` rows left after `invalidateTags()`. When deploying a new namespace via `CacheVersionModule` (e.g. `v1` to `v2`), run `prune()` on a `PdoTagAwareAdapter` instance with an empty namespace (`''`) and the same table options so expired items and tags from retired namespaces are also reclaimed.
+- `PdoTagAwareAdapter` writes `cache_items` and `cache_tags` without a transaction (upstream Symfony behavior). `ResourceStorage` attempts `deleteItem()` when `save()` returns `false` or throws, and any leftover from a double write+cleanup failure is bounded by the entry's TTL (for example, 31,536,000 seconds for a default `#[Cacheable]` entry using the `never` preset, or the 100-day `$defaultLifetime` when no explicit TTL is set); pass `defaultLifetime: 0` only when accepting that trade-off.
+- An unreachable database degrades cached GET requests (serving 200 without cache) and throws `CacheStoreException` on direct writes.
+
+### StorageMemcachedEnvModule
+
+Configures Memcached-backed storage, reading the server list from an environment variable at runtime via `Ray\Di\EnvProvider` so server addresses are never compiled into DI scripts. (`StorageMemcachedModule` is deprecated for the same wiring with an inline server list.)
+
+```php
+use BEAR\QueryRepository\StorageMemcachedEnvModule;
+
+new StorageMemcachedEnvModule('MEMCACHED_SERVERS'); // env value: 'mem1.example.com:11211:33,mem2.example.com:11211:67'
 ```
 
 ### CDN Modules

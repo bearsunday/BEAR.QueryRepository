@@ -227,7 +227,7 @@ means the entry expires, and says who decided.
 
 **`requestedTtl` is what was asked for, not what the store did.** `0`/`null` means this package set no
 expiry, so the entry is meant to live until an invalidation reaches it — but the backend decides
-whether that is possible. `StorageRedisDsnModule` gives an entry saved without a lifetime its
+whether that is possible. `StorageRedisEnvModule` (and the deprecated `StorageRedisDsnModule`) gives an entry saved without a lifetime its
 `$defaultLifetime`, 8640000 seconds (100 days) by default, so that a `volatile-*` Redis can evict
 it, and each tag 31536000 seconds (a year) from the save that created it; a later save does not
 extend a tag, and an entry reads as a miss once one of its tags has expired. The effective lifetime
