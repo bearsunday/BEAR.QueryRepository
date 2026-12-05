@@ -126,8 +126,8 @@ new StorageRedisEnvModule(
 - Resolves DSN and optional username/password from environment variables via `Ray\Di\EnvProvider`
 - Defaults `$defaultLifetime` to 8,640,000 seconds (100 days; pass `0` for no expiry); schedule periodic `prune()` to clean orphaned `cache_tags` rows
 
-**StorageMemcachedModule** (`src/StorageMemcachedModule.php`)
-- Configures Memcached-backed storage
+**StorageMemcachedEnvModule** (`src/StorageMemcachedEnvModule.php`)
+- Configures Memcached-backed storage resolving the server list from an environment variable at runtime via `Ray\Di\EnvProvider` (replaces deprecated `StorageMemcachedModule`)
 
 **CDN Modules:**
 - `FastlyModule` - Fastly CDN integration with purging support

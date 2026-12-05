@@ -10,9 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `StoragePdoModule($dsnEnv, $usernameEnv, $passwordEnv, $options, $defaultLifetime, $marshallingOptions)` backed by Symfony 8.2's `PdoTagAwareAdapter`: reads are a single primary-key `SELECT`, invalidations physically delete rows via `cache_tags`, credentials are read from environment variables at runtime via `Ray\Di\EnvProvider`, and `$defaultLifetime` defaults to 8,640,000 seconds (100 days; pass `0` explicitly for no expiry). Schedule periodic `prune()` calls to reclaim orphaned `cache_tags` rows. An unreachable PDO store degrades cached GETs and throws `CacheStoreException` on direct writes.
 - `StorageRedisEnvModule($dsnEnv, $options, $defaultLifetime, $marshallingOptions)`: same Redis pool setup as `StorageRedisDsnModule`, but resolves the DSN from an environment variable at runtime via `Ray\Di\EnvProvider` so credentials are never compiled into DI bindings. Unlike `StoragePdoModule`, `$defaultLifetime` `0` or below still uses 8,640,000 seconds so every Redis key stays evictable.
+- `StorageMemcachedEnvModule($serversEnv)`: same Memcached pool setup as `StorageMemcachedModule`, resolving the server list from an environment variable at runtime via `Ray\Di\EnvProvider`.
 
 ### Deprecated
 - `StorageRedisDsnModule`: use `StorageRedisEnvModule` so DSN credentials are read from the environment at runtime instead of being bound with `toInstance()`.
+- `StorageMemcachedModule`: use `StorageMemcachedEnvModule` so server addresses are read from the environment at runtime instead of being bound with `toInstance()`.
 
 ### Changed
 - Requires `ray/di` 2.25 or later (`EnvProvider`).

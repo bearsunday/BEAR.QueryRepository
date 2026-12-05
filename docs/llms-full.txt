@@ -245,14 +245,14 @@ PDO settings:
 - `PdoTagAwareAdapter` writes `cache_items` and `cache_tags` without a transaction (upstream Symfony behavior). `ResourceStorage` deletes the item on a failed `save()`, and the default 100-day `$defaultLifetime` bounds any entry left behind by a double write+cleanup failure; pass `defaultLifetime: 0` only when accepting that trade-off.
 - An unreachable database degrades cached GET requests (serving 200 without cache) and throws `CacheStoreException` on direct writes.
 
-### StorageMemcachedModule
+### StorageMemcachedEnvModule
 
-Configures Memcached-backed storage.
+Configures Memcached-backed storage, reading the server list from an environment variable at runtime via `Ray\Di\EnvProvider` so server addresses are never compiled into DI scripts. (`StorageMemcachedModule` is deprecated for the same wiring with an inline server list.)
 
 ```php
-use BEAR\QueryRepository\StorageMemcachedModule;
+use BEAR\QueryRepository\StorageMemcachedEnvModule;
 
-new StorageMemcachedModule('mem1.example.com:11211:33,mem2.example.com:11211:67'); // {host}:{port}[:{weight}], comma-separated
+new StorageMemcachedEnvModule('MEMCACHED_SERVERS'); // env value: 'mem1.example.com:11211:33,mem2.example.com:11211:67'
 ```
 
 ### CDN Modules
