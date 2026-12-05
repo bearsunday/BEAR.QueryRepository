@@ -267,7 +267,7 @@ pins resilience:
 | `testInvalidateTagsWithNullPurgerLogsCdnSkipped` | With the default NullPurger (no CDN) `cdn` is `skipped`; `roPool` is `invalidated`, `durationMs` is recorded |
 | `testInvalidateTagsLogsCdnPurgedWithConfiguredPurger` | A configured purger that runs without error logs `cdn` = `purged` |
 | `testInvalidateTagsFailsClosedWhenPurgerFails` | A CDN purger outage is logged as `cdn=failed` after local invalidation, then the purge exception propagates (fail-closed) |
-| `SafeSemanticLoggerTest::testLifoViolationIsRecordedAsDiagnosticAndFlushRecovers` | A LIFO violation is recorded as a `close_id_mismatch` diagnostic with the tree preserved (nothing discarded); flush always resets, so the next session logs normally |
+| `TopLevelLoggerTest::testFlushStartsANewSessionAtTheTopLevel` | A scope left open is recorded as an `unclosed_at_flush` diagnostic; flush always resets, so the next session logs normally |
 | `GracefulLoggingTest::testCacheWorksWhenLoggingSessionIsMisused` | A LIFO-violated logging session never breaks cache reads/writes; the misuse is recorded in-band as `semantic_logger_error` diagnostics |
 
 ## ETag Invalidation Verification
@@ -284,21 +284,22 @@ All dependency tests verify both resource cache and ETag invalidation:
 ## Known Limitations (Deliberate Scope)
 
 - **Concurrent long-running runtimes.** Flushing itself is no longer the app's problem: a log
-  module binds `LogSinkInterface` → `ShutdownFlush`, which arms once per process and fires at
+  module registers `LogFlush` at shutdown each time an injector builds its logger, and it fires at
   shutdown — after output, after a 304's early `exit()`, after an uncaught error
-  (`LogSinkTest` drives both endings through a real process). That is the request's end under
-  PHP-FPM and the CLI only. The logger remains an injector singleton with a stack-based
+  (`LogFlushTest` drives both endings through a real process). That is the request's end under
+  PHP-FPM and short-lived CLI runs only. The logger remains an injector singleton with a stack-based
   session, so under *concurrent* coroutines sharing it an interleaved open/close violates
   LIFO — the core logger records the violation as `semantic_logger_error` diagnostics
   (`close_id_mismatch`, `unclosed_at_flush`) in-band and keeps going, so the interleaved
   requests' trees are preserved but cross-nested (the misuse is visible, not silent), and a
-  rejected out-of-order close leaves that request's scope unclosed at flush. `ShutdownFlush`
-  therefore refuses to arm and warns on a runtime it can prove is concurrent (`RR_MODE` set,
-  or inside a Swoole coroutine); such a host binds a request-scoped sink or leaves the log
+  rejected out-of-order close leaves that request's scope unclosed at flush. A log module
+  therefore binds a no-op logger and warns on a runtime it can prove is concurrent (`RR_MODE` set,
+  or inside a Swoole coroutine); a host that needs logs binds its own `SemanticLoggerInterface`
+  with `#[CacheLog]` and calls `LogFlush::flush()` at each request's end, or leaves the log
   module out. Cache behavior is unaffected either way (logging is a side-channel and the core
-  never throws) and every `flush()` resets the session (see `SafeSemanticLoggerTest`). Making
+  never throws) and every `flush()` resets the session (see `TopLevelLoggerTest`). Making
   the logger request/coroutine-scoped is the robust fix and is deferred to #179 — note that
-  isolation and flush timing are two separate seams: the sink decides *when*, a coroutine-local
+  isolation and flush timing are two separate seams: the flush decides *when*, a coroutine-local
   logger would decide *which session* an event joins.
 - **Donut-view hit vs. rebuild.** The donut GET scope closes as `cache_hit` (layer
   `donut-view`) whenever a ResourceObject is served — including when it was rebuilt

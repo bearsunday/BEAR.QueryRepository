@@ -26,6 +26,7 @@ use function getenv;
  * module out, rather than being guessed at.
  *
  * @internal
+ * @deprecated No longer used: the log modules record with one logger per process and flush it with {@see LogFlush}.
  */
 final class HostRuntime implements ConcurrentRuntimeInterface
 {

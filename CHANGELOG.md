@@ -16,11 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `#[DependsOn(uri: ..., key: ...)]`: `key` names the rows in the body `onGet()` returns, so `#[DependsOn(uri: 'app://self/article?id={id}', key: 'articles')]` with `$this->body['articles'] = [['id' => 1, ...], ['id' => 2, ...]]` depends on `?id=1` and `?id=2`; a row that lacks the variable is skipped, an empty list names no URI, a variable no row holds is read from the body's top level, then from the arguments, and rows that hold none of the template's variables throw `DependsOnNotExpandable`. A body or row list that can be read only once, such as a `Generator`, is left in the body as an `ArrayIterator` with every row, under the keys it yielded unless a key repeats, as with `yield from`, which leaves a list.
 
 ### Changed
-- `ResourceDonut`, `ResourceBodyEvaluator`, `RefreshAnnotatedCommand` and the default log classes `Log\HostRuntime`, `Log\ProcessSession`, `Log\SafeSemanticLogger` and `Log\ShutdownFlush` are `@internal`: depend on the interfaces they implement and the modules that bind them. `RefreshAnnotatedCommand`'s constructor and `ResourceDonut::create()`/`refresh()` take new arguments, so code that builds them with `new` has to take them from the injector instead.
+- `ResourceDonut`, `ResourceBodyEvaluator` and `RefreshAnnotatedCommand` are `@internal`: depend on the interfaces they implement and the modules that bind them. `RefreshAnnotatedCommand`'s constructor and `ResourceDonut::create()`/`refresh()` take new arguments, so code that builds them with `new` has to take them from the injector instead.
 - `ResourceStorageInterface::saveDonut()` now returns `bool` (whether the template entry was saved) instead of `void`; custom `ResourceStorageInterface` implementations must return `bool`.
 - `HttpCache` and `CliHttpCache` take only the `ConditionalRequest` they answer with, and `UriTag`, `EtagSetter` and `Log\Session` require their dependency. Code that builds them with `new` has to pass it, or take them from the injector.
 - `#[Cacheable]`'s `expirySecond` is documented as `non-negative-int`, so PHPStan and Psalm report a negative literal; a negative value is stored as no lifetime.
 - The classes in `src-deprecated/` and `src-annotation-deprecated/` are kept as they were in 1.20.2 and are no longer maintained; `StorageRedisCacheProvider`, `StorageMemcachedCacheProvider`, `NamespacedCacheProvider` and `ResourceStorageCacheableTrait` no longer work, as the qualifiers and classes they use are removed. `RepositoryLoggerInterface` is still bound to `RepositoryLogger` and receives no cache event; read the log from `SemanticLoggerInterface` with `#[CacheLog]`.
+- **Behaviour change**: the log modules record with one logger per process and flush it at shutdown with the new `Log\LogFlush`, so bindings of `Log\LogSinkInterface`, `Log\SessionStoreInterface` and `Log\ConcurrentRuntimeInterface` are no longer read. Those interfaces, `Log\ShutdownFlush`, `Log\HostRuntime`, `Log\ProcessSession`, `Log\Session`, `Log\SafeSemanticLogger` and their providers are deprecated, kept in `src-deprecated/Log/` and no longer bound; a host that keeps its process across requests binds its own `SemanticLoggerInterface` with `#[CacheLog]`, takes `LogFlush` from the injector and calls `flush()` at the end of each request.
+- A compiled application needs `ray/compiler` 1.17 or later; the package conflicts with earlier versions.
 - Requires `bear/resource` 1.36 or later: a donut hole's links are carried in its `toUri()` fragment.
 - `ServerContextInterface` extends BEAR.Sunday's `ServerContextInterface`. Requires `bear/sunday` 1.10 or later.
 - **Behaviour change**: on a `#[CacheableResponse]` or `#[DonutCache]` page, `CacheDependencyInterface::depends()` called from a template while it renders no longer tags the stored template (as before 1.20.0), so purging that child leaves the page's old content in the template. Embed such a part at the top level of the page body instead, with `#[Embed]` or an interceptor that puts the request there.
@@ -38,10 +40,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Behaviour change**: `StorageRedisDsnModule` saves every key, tags included, with a lifetime, on a `TagAwareAdapter` over a `RedisAdapter`: Redis frees each key by expiry or eviction, no `prune()` is needed, and reading an entry takes two round trips to Redis. Set `maxmemory` with `maxmemory-policy volatile-lru` or `allkeys-lru`.
 - **Behaviour change**: binding `AdapterInterface`-`ResourceObjectPool`, in a test context for example, no longer replaces the Memcached store of `StorageMemcachedModule`; bind `TagAwareAdapterInterface`-`ResourceObjectPool` instead.
 
+### Deprecated
+- `ResourceStorageInterface::hasEtag()`: call `validatedEntry()`. A storage of your own still has to implement it.
+- `#[EtagPool]`: nothing reads the qualifier. Remove a binding of your own.
+
 ### Removed
 - The deprecated `HttpCacheInject`, `StorageMemcachedEtagModule`, the qualifiers `#[CacheEngine]`, `#[Memcache]` and `#[Redis]`, and the exceptions `RedisConnectionException` and `ResourceStorageUnserializeException`. Use constructor injection and `StorageMemcachedModule`.
-- `ResourceStorageInterface::hasEtag()`, `saveEtag()` and `deleteEtag()`, and `ScopedValidatorInterface`: a storage answers a conditional request with `validatedEntry()`, which a storage of your own must now implement. Purge with `invalidateTags()`.
-- `#[EtagPool]` and its binding, `#[KnownTagTtl]`, and `Cacheable::$update`, which nothing read. Remove a binding or an `update:` argument of your own.
+- `ResourceStorageInterface::saveEtag()` and `deleteEtag()`, and `ScopedValidatorInterface`: a storage answers a conditional request with `validatedEntry()`, which a storage of your own must now implement. Purge with `invalidateTags()`.
+- The binding of `#[EtagPool]`, `#[KnownTagTtl]`, and `Cacheable::$update`, which nothing read. Remove an `update:` argument of your own.
 - `DonutRepositoryInterface::purge()`: call `QueryRepositoryInterface::purge()`.
 - `DependencySkippedContext::NO_ETAG_OR_SURROGATE_KEY` and the `dependency_skipped` schema value `no_etag_or_surrogate_key`, which nothing emits.
 - `#[DependsOn]` on a row class, added in 1.20.0: declare it on `onGet()` with `key` naming the top-level body key that holds the rows; rows nested deeper are not read. A declaration left on a class is not read; PHPStan and Psalm report it.
@@ -72,8 +78,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `StorageMemcachedModule` serves the resources it stored in earlier requests; they all missed. It talks to Memcached over the binary protocol, so the server and any proxy in front of it must accept that protocol.
 - `StorageMemcachedModule` stores resources in Memcached under `ProdQueryRepositoryModule`, which BEAR.Package's `prod` context installs; unless the module was overridden in the application's prod module, they went to the local cache (APCu or files) of each server. Before upgrading, check that each server can reach Memcached and that Memcached has room for these resources.
 - `pool_error` names the key of every failed read the adapter reports, several keys joined by `, `, with control characters percent-encoded.
-- On a concurrent runtime (RoadRunner, a Swoole coroutine), `Log\ShutdownFlush` refuses every later `arm()` as it refused the first, and a logger restored from a compiled application is refused again; a second logger and a restored one recorded sessions that nothing flushed.
+- On a concurrent runtime (RoadRunner, a Swoole coroutine) the log modules record nothing; a second logger and one restored from a compiled application recorded sessions that nothing flushed.
 - `ResourceDonut::create()` puts the embedded requests back in `$ro->body` once a `#[CacheableResponse]` or `#[DonutCache]` page is rendered; a page stored as a template kept the internal `DonutRequest` wrappers there, which hid its holes from a later `putStatic()`/`putDonut()` of that page.
+- A direct `ResourceStorage::invalidateTags()` opens its `manual_invalidate` scope before it invalidates the pool and purges the CDN: a `pool_error` logged meanwhile is inside the scope that names the tags, and a pool that throws closes it as `failed`.
+- A write whose resource holds `$code` as a string, such as `'500'`, closes its `command` scope with the integer code; it threw a `TypeError`.
 
 ## [1.20.2] - 2026-11-13
 

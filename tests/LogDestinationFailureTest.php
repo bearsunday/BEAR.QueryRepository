@@ -6,13 +6,11 @@ namespace BEAR\QueryRepository;
 
 use BEAR\QueryRepository\Log\Context\CacheHitContext;
 use BEAR\QueryRepository\Log\Context\GetContext;
-use BEAR\QueryRepository\Log\HostRuntime;
 use BEAR\QueryRepository\Log\LogFileWriter;
+use BEAR\QueryRepository\Log\LogFlush;
 use BEAR\QueryRepository\Log\LogStreamWriter;
 use BEAR\QueryRepository\Log\LogWriterInterface;
-use BEAR\QueryRepository\Log\ProcessSession;
-use BEAR\QueryRepository\Log\SafeSemanticLogger;
-use BEAR\QueryRepository\Log\ShutdownFlush;
+use BEAR\QueryRepository\Log\TopLevelLogger;
 use Koriym\SemanticLogger\LogJson;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
@@ -56,7 +54,7 @@ class LogDestinationFailureTest extends TestCase
     {
         $this->dir = sys_get_temp_dir() . '/qr-failure-test-' . bin2hex(random_bytes(6));
         $this->errorLog = $this->dir . '.err';
-        $this->logger = new SafeSemanticLogger(null, new ProcessSession());
+        $this->logger = new TopLevelLogger();
         $this->logger->close(new CacheHitContext('view'), $this->logger->open(new GetContext('page://self/html/blog-posting')));
     }
 
@@ -90,15 +88,15 @@ class LogDestinationFailureTest extends TestCase
 
     public function testAFlushWhoseDestinationThrowsIsReportedAndSwallowed(): void
     {
-        $sink = new ShutdownFlush(new class implements LogWriterInterface {
+        $flush = new LogFlush(new class implements LogWriterInterface {
             #[Override]
             public function write(LogJson $log): void
             {
                 throw new RuntimeException('the log volume is not mounted');
             }
-        }, new HostRuntime());
+        });
 
-        $diagnostic = $this->diagnosticsOf(fn () => $sink->flush($this->logger));
+        $diagnostic = $this->diagnosticsOf(fn () => $flush->flush($this->logger));
 
         $this->assertStringContainsString('flush failed', $diagnostic);
         $this->assertStringContainsString('the log volume is not mounted', $diagnostic);

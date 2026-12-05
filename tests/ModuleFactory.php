@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
-use BEAR\QueryRepository\Log\ProcessSession;
-use BEAR\QueryRepository\Log\SafeSemanticLogger;
+use BEAR\QueryRepository\Log\TopLevelLogger;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\Module\ResourceModule;
@@ -20,8 +19,8 @@ final class ModuleFactory
      * A test module with recording turned on
      *
      * The package default is NullSemanticLogger: nothing is recorded until an app installs a
-     * log module. Tests assert on the log, so they bind the recording logger without a sink -
-     * a sink flushes at shutdown, while a test flushes when it wants to read.
+     * log module. Tests assert on the log, so they bind the recording logger themselves: a log
+     * module flushes it at shutdown, while a test flushes when it wants to read.
      */
     public static function getInstance(string $namespace): QueryRepositoryModule
     {
@@ -30,7 +29,7 @@ final class ModuleFactory
             protected function configure(): void
             {
                 $this->bind(AdapterInterface::class)->annotatedWith(ResourceObjectPool::class)->to(ArrayAdapter::class);
-                $this->bind(SemanticLoggerInterface::class)->annotatedWith(CacheLog::class)->toInstance(new SafeSemanticLogger(null, new ProcessSession()));
+                $this->bind(SemanticLoggerInterface::class)->annotatedWith(CacheLog::class)->toInstance(new TopLevelLogger());
             }
         });
 

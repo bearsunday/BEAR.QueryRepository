@@ -145,38 +145,56 @@ final class ResourceStorage implements ResourceStorageInterface
      * {@inheritDoc}
      */
     #[Override]
+    public function hasEtag(string $etag): bool
+    {
+        return $this->validatedEntry($etag) !== null;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    #[Override]
     public function invalidateTags(array $tags): bool
     {
-        $start = hrtime(true);
-        $roOk = $this->guard(fn (): bool => $this->roPool->invalidateTags($tags));
-
-        // The outcome is logged before the failure is raised, and the local pool is invalidated
-        // first, so a caller that retries does not double-invalidate.
-        $purgerError = null;
+        // A top-level call is a direct (non-AOP) one. Its manual_invalidate scope is open while the pool and
+        // the CDN are invalidated, so what they log is read with the tags, and it closes when they throw.
+        $isTopLevel = $this->logger instanceof TopLevelAwareInterface && $this->logger->isTopLevel();
+        $openId = $isTopLevel ? $this->logger->open(new ManualInvalidateContext($tags)) : null;
+        $invalidated = false;
         try {
-            ($this->purger)(implode(' ', $tags));
-        } catch (Throwable $e) {
-            $purgerError = $e;
+            $start = hrtime(true);
+            $roOk = $this->guard(fn (): bool => $this->roPool->invalidateTags($tags));
+
+            // The outcome is logged before the failure is raised, and the local pool is invalidated
+            // first, so a caller that retries does not double-invalidate.
+            $purgerError = null;
+            try {
+                ($this->purger)(implode(' ', $tags));
+            } catch (Throwable $e) {
+                $purgerError = $e;
+            }
+
+            $this->logger->event(new InvalidateContext(
+                $tags,
+                roPoolInvalidated: $roOk,
+                cdnStatus: $purgerError === null ? $this->getCdnOkStatus() : 'failed',
+                durationMs: round((hrtime(true) - $start) / 1_000_000, 3),
+            ));
+
+            if ($purgerError !== null) {
+                // Fail-closed, and typed like the rest of the cache path: a command throws it once its other purges
+                // and reads have run, and a direct call has no catch, so it reaches the caller and the write is not
+                // reported as done. The automatic write inside a GET does catch it, and degrades - that request
+                // changed nothing, so nothing at the edge became stale by it.
+                throw new CacheStoreException(previous: $purgerError);
+            }
+
+            return $invalidated = $roOk;
+        } finally {
+            if ($openId !== null) {
+                $this->logger->close(new ManualInvalidateResultContext($invalidated), $openId);
+            }
         }
-
-        $result = new InvalidateContext(
-            $tags,
-            roPoolInvalidated: $roOk,
-            cdnStatus: $purgerError === null ? $this->getCdnOkStatus() : 'failed',
-            durationMs: round((hrtime(true) - $start) / 1_000_000, 3),
-        );
-
-        $this->logInvalidation($result, $tags);
-
-        if ($purgerError !== null) {
-            // Fail-closed, and typed like the rest of the cache path: a command throws it once its other purges
-            // and reads have run, and a direct call has no catch, so it reaches the caller and the write is not
-            // reported as done. The automatic write inside a GET does catch it, and degrades - that request
-            // changed nothing, so nothing at the edge became stale by it.
-            throw new CacheStoreException(previous: $purgerError);
-        }
-
-        return $roOk;
     }
 
     /**
@@ -188,32 +206,6 @@ final class ResourceStorage implements ResourceStorageInterface
     private function getCdnOkStatus(): string
     {
         return self::CDN_OK_STATUS[(int) ($this->purger instanceof NullPurger)];
-    }
-
-    /**
-     * Record an invalidation outcome
-     *
-     * A top-level invalidation is a direct (non-AOP) call: root it in a manual_invalidate
-     * scope whose close carries the outcome, so it stands out from an invalidation the
-     * framework drove. Nested invalidations (inside a GET or a command) stay events.
-     *
-     * @param list<string> $tags
-     */
-    private function logInvalidation(InvalidateContext $result, array $tags): void
-    {
-        if ($this->logger instanceof TopLevelAwareInterface && $this->logger->isTopLevel()) {
-            // The detail stays on the event so every invalidation - manual or framework-
-            // driven - is findable among the events (the save_*/invalidate tag correlation
-            // the reading rules teach); the close is the one-word verdict.
-            $openId = $this->logger->open(new ManualInvalidateContext($tags));
-            $this->logger->event($result);
-            $invalidated = $result->roPoolInvalidated && $result->cdnStatus !== 'failed';
-            $this->logger->close(new ManualInvalidateResultContext($invalidated), $openId);
-
-            return;
-        }
-
-        $this->logger->event($result);
     }
 
     /**

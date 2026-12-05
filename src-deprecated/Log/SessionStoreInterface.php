@@ -14,6 +14,8 @@ namespace BEAR\QueryRepository\Log;
  *
  * Implementations are serialized with the compiled app and must carry configuration only: a
  * session that crossed that boundary would hand one request's depth and log to the next.
+ *
+ * @deprecated No longer used: the log modules record with one logger per process and flush it with {@see LogFlush}.
  */
 interface SessionStoreInterface
 {

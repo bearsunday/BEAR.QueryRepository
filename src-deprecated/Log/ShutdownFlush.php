@@ -26,6 +26,7 @@ use function register_shutdown_function;
  * declines to serve.
  *
  * @internal
+ * @deprecated No longer used: the log modules record with one logger per process and flush it with {@see LogFlush}.
  */
 final class ShutdownFlush implements LogSinkInterface
 {

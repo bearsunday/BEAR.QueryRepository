@@ -333,7 +333,7 @@ command {"method": "onPut", "annotations": []}
 `cache_error` を出し、保持率が上がる)への答えでもあります。
 
 decorate は束縛された writer に届く内容を変えます。セッションを別の出力先にも渡すには、代わりに
-`LogWriterInterface` の集合に writer を足します。sink は 1 回だけ flush し、同じセッションを束縛された
+`LogWriterInterface` の集合に writer を足します。log モジュールは 1 回だけ flush し、同じセッションを束縛された
 writer、足した writer の順に渡します。例外を投げた writer は `error_log()` に報告され、残りの writer
 にはセッションが届きます。足した writer にはすべてのセッションがそのまま
 届きます(保持ポリシーと decorate は束縛された writer にしか掛かりません)。マスキングや間引きは足した

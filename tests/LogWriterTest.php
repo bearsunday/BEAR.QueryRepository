@@ -14,10 +14,9 @@ use BEAR\QueryRepository\Log\LogFileWriter;
 use BEAR\QueryRepository\Log\LogStreamWriter;
 use BEAR\QueryRepository\Log\LogWriterInterface;
 use BEAR\QueryRepository\Log\PolicyLogWriter;
-use BEAR\QueryRepository\Log\ProcessSession;
 use BEAR\QueryRepository\Log\PsrLogWriter;
 use BEAR\QueryRepository\Log\RetentionPolicyInterface;
-use BEAR\QueryRepository\Log\SafeSemanticLogger;
+use BEAR\QueryRepository\Log\TopLevelLogger;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use Koriym\SemanticLogger\LogJson;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
@@ -58,7 +57,7 @@ class LogWriterTest extends TestCase
     {
         $this->dir = sys_get_temp_dir() . '/qr-writer-test-' . bin2hex(random_bytes(6));
         $this->file = $this->dir . '/log.jsonl';
-        $this->logger = new SafeSemanticLogger(null, new ProcessSession());
+        $this->logger = new TopLevelLogger();
         $this->clean();
     }
 
@@ -222,7 +221,7 @@ class LogWriterTest extends TestCase
         $injector = new Injector($module, __DIR__ . '/tmp');
 
         $this->assertInstanceOf(PolicyLogWriter::class, $injector->getInstance(LogWriterInterface::class));
-        $this->assertInstanceOf(SafeSemanticLogger::class, $injector->getInstance(SemanticLoggerInterface::class, CacheLog::class));
+        $this->assertInstanceOf(TopLevelLogger::class, $injector->getInstance(SemanticLoggerInterface::class, CacheLog::class));
     }
 
     public function testAnAppPolicyBoundAfterTheModuleDecidesInstead(): void
