@@ -176,13 +176,13 @@ class NotModifiedHeadersTest extends TestCase
         $otherEtag = $this->save($other, [Header::CACHE_CONTROL => 'private, max-age=5']);
         $conditionalRequest = new ConditionalRequest($this->storage, new NullSemanticLogger(), new CacheFailure(new NullSemanticLogger()), new ConditionalResponse());
 
-        $this->assertTrue($conditionalRequest->isNotModifiedFor($other, $otherEtag, []));
+        $this->assertTrue($conditionalRequest->isNotModifiedFor($other, $otherEtag));
         $this->assertSame([
             Header::CACHE_CONTROL => 'private, max-age=5',
             Header::ETAG => $otherEtag,
         ], self::sorted($conditionalRequest->notModifiedHeaders()));
 
-        $this->assertFalse($conditionalRequest->isNotModifiedFor($other, $this->etag, []));
+        $this->assertFalse($conditionalRequest->isNotModifiedFor($other, $this->etag));
         $this->assertSame([], $conditionalRequest->notModifiedHeaders(), 'a live validator of another URI');
     }
 

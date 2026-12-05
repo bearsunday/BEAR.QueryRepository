@@ -11,6 +11,7 @@ use BEAR\QueryRepository\Log\Context\ConditionalRequestContext;
 use BEAR\Resource\Uri;
 use BEAR\Sunday\Provide\Transfer\ConditionalResponse;
 use FakeVendor\HelloWorld\Resource\Page\Index;
+use LogicException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
@@ -80,8 +81,8 @@ class ConditionalRequestTest extends TestCase
 
     public function testScopedAnswerRejectsAnotherResource(): void
     {
-        $this->assertTrue((new ConditionalRequest($this->storage, $this->logger, new CacheFailure($this->logger), new ConditionalResponse()))->isNotModifiedFor($this->uri, 'W/' . $this->live, []));
-        $this->assertFalse((new ConditionalRequest($this->storage, $this->logger, new CacheFailure($this->logger), new ConditionalResponse()))->isNotModifiedFor(new Uri('page://self/other'), $this->live, []));
+        $this->assertTrue((new ConditionalRequest($this->storage, $this->logger, new CacheFailure($this->logger), new ConditionalResponse()))->isNotModifiedFor($this->uri, 'W/' . $this->live));
+        $this->assertFalse((new ConditionalRequest($this->storage, $this->logger, new CacheFailure($this->logger), new ConditionalResponse()))->isNotModifiedFor(new Uri('page://self/other'), $this->live));
         $this->assertInstanceOf(CacheHitContext::class, $this->logger->closes[0]);
         $this->assertInstanceOf(CacheMissContext::class, $this->logger->closes[1]);
     }
@@ -104,7 +105,7 @@ class ConditionalRequestTest extends TestCase
                 $server = ['REQUEST_URI' => '/original'];
                 $hit = $uri === null
                     ? (new ConditionalRequest($storage, $logger, new CacheFailure($logger), new ConditionalResponse()))->isNotModified($this->live, $server)
-                    : (new ConditionalRequest($storage, $logger, new CacheFailure($logger), new ConditionalResponse()))->isNotModifiedFor($uri, $this->live, $server);
+                    : (new ConditionalRequest($storage, $logger, new CacheFailure($logger), new ConditionalResponse()))->isNotModifiedFor($uri, $this->live);
             } finally {
                 restore_error_handler();
             }
@@ -120,5 +121,21 @@ class ConditionalRequestTest extends TestCase
             assert($miss instanceof CacheMissContext);
             $this->assertSame('etag', $miss->layer);
         }
+    }
+
+    public function testAnUnexpectedThrowableClosesTheScopeAndPropagates(): void
+    {
+        $storage = $this->createStub(ResourceStorageInterface::class);
+        $storage->method('validatedEntry')->willThrowException(new LogicException('unexpected'));
+        try {
+            (new ConditionalRequest($storage, $this->logger, new CacheFailure($this->logger), new ConditionalResponse()))->isNotModifiedFor($this->uri, $this->live);
+            $this->fail('the throwable propagates');
+        } catch (LogicException) {
+        }
+
+        $this->assertCount(1, $this->logger->opens);
+        $this->assertCount(1, $this->logger->closes);
+        $this->assertInstanceOf(CacheMissContext::class, $this->logger->closes[0]);
+        $this->assertSame([], $this->logger->events);
     }
 }

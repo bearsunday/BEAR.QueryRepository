@@ -26,7 +26,7 @@ final readonly class BaseUriTag
 
         $query = $ro->uri->query;
         $baseQuery = [];
-        foreach (OnGetParameters::of($ro, $this->identityFactory)->required() as $parameter) {
+        foreach (OnGetParameters::of($ro)->required() as $parameter) {
             $key = $parameter->valueKey($query);
             if ($key !== null) {
                 /** @psalm-suppress MixedAssignment */

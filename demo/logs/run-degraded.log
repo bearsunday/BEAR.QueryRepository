@@ -2090,6 +2090,7 @@ I  direct putStatic(ttl: 60, sMaxAge: 30) -> put_donut{requestedTtl: 60, sMaxAge
 
 === Cache Log Tree — I. donut write through the repository API ===
 manual_store uri=page://self/html/blog-posting?id=0
+├── depends_on parent=page://self/html/blog-posting?id=0 child=page://self/html/comment childTags=[_html_comment_, grp-_html_comment_ +1 items] [event]
 ├── put_donut uri=page://self/html/blog-posting?id=0 requestedTtl=60 sMaxAge=30 [event]
 ├── cdn_headers uri=page://self/html/blog-posting?id=0 surrogateKeys=[blog-posting-page +5 items] [event]
 ├── pre_write_cleanup uri=page://self/html/blog-posting?id=0 [event]
@@ -2110,6 +2111,20 @@ manual_store uri=page://self/html/blog-posting?id=0
                 "uri": "page://self/html/blog-posting?id=0"
             },
             "log": [
+                {
+                    "id": "depends_on_1",
+                    "type": "depends_on",
+                    "schemaUrl": "https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/depends_on.json",
+                    "context": {
+                        "parent": "page://self/html/blog-posting?id=0",
+                        "child": "page://self/html/comment",
+                        "childTags": [
+                            "_html_comment_",
+                            "grp-_html_comment_",
+                            "comment01"
+                        ]
+                    }
+                },
                 {
                     "id": "put_donut_1",
                     "type": "put_donut",
@@ -2209,7 +2224,7 @@ manual_store uri=page://self/html/blog-posting?id=0
         }
     ]
 }
-Schema validation: OK (8 entries)
+Schema validation: OK (9 entries)
 J  GET app://self/value -> 200 served live while the store is unreachable:
    pool_error{read} for the lookup and pool_error{write} for the store, with the
    backend's own message - without them the miss reads exactly like a cold one

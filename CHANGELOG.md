@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.21.0] - 2026-12-04
+## [Unreleased]
+
+## [1.21.0] - 2026-12-05
 
 ### Added
 - `#[Link(rel: 'collection', href: ...)]` on a row's `onGet()` names the list it belongs to: a write to the row purges the list's URI and the variants that differ only in default-valued parameters, so the list needs no `#[DependsOn]` for its rows. A path-only href (`/posts`) takes the context scheme (`#[ContextScheme]`).
@@ -70,6 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `StorageMemcachedModule` serves the resources it stored in earlier requests; they all missed. It talks to Memcached over the binary protocol, so the server and any proxy in front of it must accept that protocol.
 - `StorageMemcachedModule` stores resources in Memcached under `ProdQueryRepositoryModule`, which BEAR.Package's `prod` context installs; unless the module was overridden in the application's prod module, they went to the local cache (APCu or files) of each server.
 - `pool_error` names the key of every failed read the adapter reports, several keys joined by `, `, with control characters percent-encoded.
+- On a concurrent runtime (RoadRunner, a Swoole coroutine), `Log\ShutdownFlush` refuses every later `arm()` as it refused the first, and a logger restored from a compiled application is refused again; a second logger and a restored one recorded sessions that nothing flushed.
+- `ResourceDonut::create()` puts the embedded requests back in `$ro->body` once a `#[CacheableResponse]` or `#[DonutCache]` page is rendered; a page stored as a template kept the internal `DonutRequest` wrappers there, which hid its holes from a later `putStatic()`/`putDonut()` of that page.
 
 ## [1.20.2] - 2026-11-13
 

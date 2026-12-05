@@ -27,18 +27,23 @@ use const PREG_SET_ORDER;
  *
  * @internal
  */
-final class UriTemplates
+final readonly class UriTemplates
 {
+    public function __construct(
+        private UriTagInterface $uriTag,
+    ) {
+    }
+
     /**
      * @param array<array-key, mixed> $values
      *
      * @return list<string> the tag of each URI the template expands to, one per element of a list given to an exploded query variable
      */
-    public function tags(UriTagInterface $uriTag, string $template, array $values): array
+    public function tags(string $template, array $values): array
     {
         $tags = [];
         foreach ($this->variableSets($template, $values) as $variables) {
-            $tag = $this->tag($uriTag, $template, $variables);
+            $tag = $this->tag($template, $variables);
             if ($tag !== null) {
                 $tags[] = $tag;
             }
@@ -84,7 +89,7 @@ final class UriTemplates
      *
      * @return string|null the tag of the URI the template expands to; null when a variable is null, which names no URI
      */
-    public function tag(UriTagInterface $uriTag, string $template, array $values): string|null
+    private function tag(string $template, array $values): string|null
     {
         $variables = [];
         foreach ($this->variables($template) as $variable) {
@@ -97,7 +102,7 @@ final class UriTemplates
             $variables[$variable] = $value instanceof Stringable ? (string) $value : $value;
         }
 
-        return $uriTag(new Uri(uri_template($template, $variables)));
+        return ($this->uriTag)(new Uri(uri_template($template, $variables)));
     }
 
     /** @return list<string> the RFC 6570 variable names in the template */

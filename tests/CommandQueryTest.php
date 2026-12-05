@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\Resource\AbstractUri;
 use BEAR\Resource\ResourceObject;
+use BEAR\Resource\Uri;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\Injector;
 use Ray\Di\InjectorInterface;
 use stdClass;
+
+use function array_map;
 
 final class CommandQueryTest extends TestCase
 {
@@ -24,7 +28,7 @@ final class CommandQueryTest extends TestCase
         $ro = $this->resource();
         $query = ['extra' => 'x', 'page' => 2, 'token' => 't', 'userId' => 'camel', 'user_id' => 'snake'];
 
-        $this->assertSame(['userId' => 'camel', 'token' => 't'], $this->injector->getInstance(CommandQuery::class)->baseQuery($ro, $query));
+        $this->assertSame(['userId' => 'camel', 'token' => 't'], $this->baseQuery($ro, $query));
         $this->assertSame(['extra' => 'x', 'page' => 2, 'token' => 't', 'userId' => 'camel', 'user_id' => 'snake'], $query);
     }
 
@@ -32,9 +36,9 @@ final class CommandQueryTest extends TestCase
     {
         $ro = $this->resource();
 
-        $this->assertSame([], $this->injector->getInstance(CommandQuery::class)->baseQuery($ro, []));
-        $this->assertSame([], $this->injector->getInstance(CommandQuery::class)->baseQuery($ro, ['user_id' => 'snake', 'token' => null]));
-        $this->assertSame([], $this->injector->getInstance(CommandQuery::class)->baseQuery($ro, ['userId' => null, 'user_id' => 'snake']));
+        $this->assertSame([], $this->baseQuery($ro, []));
+        $this->assertSame([], $this->baseQuery($ro, ['user_id' => 'snake', 'token' => null]));
+        $this->assertSame([], $this->baseQuery($ro, ['userId' => null, 'user_id' => 'snake']));
     }
 
     public function testBaseQueryPreservesValuesWithoutConvertingThem(): void
@@ -43,9 +47,9 @@ final class CommandQueryTest extends TestCase
         $object = new stdClass();
         $query = ['userId' => ['nested' => [1, null]], 'token' => $object];
 
-        $this->assertSame($query, $this->injector->getInstance(CommandQuery::class)->baseQuery($ro, $query));
-        $this->assertSame(['userId' => 0, 'token' => false], $this->injector->getInstance(CommandQuery::class)->baseQuery($ro, ['userId' => 0, 'token' => false]));
-        $this->assertSame(['userId' => '', 'token' => []], $this->injector->getInstance(CommandQuery::class)->baseQuery($ro, ['userId' => '', 'token' => []]));
+        $this->assertSame($query, $this->baseQuery($ro, $query));
+        $this->assertSame(['userId' => 0, 'token' => false], $this->baseQuery($ro, ['userId' => 0, 'token' => false]));
+        $this->assertSame(['userId' => '', 'token' => []], $this->baseQuery($ro, ['userId' => '', 'token' => []]));
     }
 
     public function testBaseQueryKeepsSuppliedVariadicParameter(): void
@@ -59,8 +63,8 @@ final class CommandQueryTest extends TestCase
             }
         };
 
-        $this->assertSame(['items' => [1, 2]], $this->injector->getInstance(CommandQuery::class)->baseQuery($ro, ['items' => [1, 2], 'extra' => 3]));
-        $this->assertSame([], $this->injector->getInstance(CommandQuery::class)->baseQuery($ro, []));
+        $this->assertSame(['items' => [1, 2]], $this->baseQuery($ro, ['items' => [1, 2], 'extra' => 3]));
+        $this->assertSame([], $this->baseQuery($ro, []));
     }
 
     public function testBaseQueryWithoutParametersIsEmpty(): void
@@ -72,23 +76,38 @@ final class CommandQueryTest extends TestCase
             }
         };
 
-        $this->assertSame([], $this->injector->getInstance(CommandQuery::class)->baseQuery($ro, ['extra' => 'x']));
+        $this->assertSame([], $this->baseQuery($ro, ['extra' => 'x']));
     }
 
-    public function testSnakeQueryConvertsAcronymsAndPreservesValuesAndOrder(): void
+    public function testOwnUrisAddTheSnakeCaseSpellingOfTheSameValues(): void
     {
-        $object = new stdClass();
-        $query = ['userId' => ['nestedKey' => 1], 'URLValue' => $object, 'token' => null];
+        $ro = $this->resource();
+        $ro->uri = new Uri('app://self/user?userId=sent');
+        $uris = $this->injector->getInstance(CommandQuery::class)->ownUris($ro, ['userId' => 'u1', 'token' => 't', 'page' => 2]);
 
-        $this->assertSame(['user_id' => ['nestedKey' => 1], 'u_r_l_value' => $object, 'token' => null], $this->injector->getInstance(CommandQuery::class)->snakeQuery($query));
-        $this->assertSame(['userId' => ['nestedKey' => 1], 'URLValue' => $object, 'token' => null], $query);
-        $this->assertSame([], $this->injector->getInstance(CommandQuery::class)->snakeQuery([]));
+        $this->assertSame(['app://self/user?userId=u1&token=t', 'app://self/user?user_id=u1&token=t'], array_map(static fn (AbstractUri $uri): string => (string) $uri, $uris));
+        $this->assertSame(['userId' => 'sent'], $ro->uri->query);
     }
 
-    public function testSnakeQueryKeepsTheLastValueWhenNamesCollide(): void
+    public function testOwnUrisIsOneUriWhenNoNameChangesInSnakeCase(): void
     {
-        $this->assertSame(['user_id' => 'snake'], $this->injector->getInstance(CommandQuery::class)->snakeQuery(['userId' => 'camel', 'user_id' => 'snake']));
-        $this->assertSame(['user_id' => 'camel'], $this->injector->getInstance(CommandQuery::class)->snakeQuery(['user_id' => 'snake', 'userId' => 'camel']));
+        $ro = $this->resource();
+        $ro->uri = new Uri('app://self/user');
+        $uris = $this->injector->getInstance(CommandQuery::class)->ownUris($ro, ['token' => 't']);
+
+        $this->assertSame(['app://self/user?token=t'], array_map(static fn (AbstractUri $uri): string => (string) $uri, $uris));
+    }
+
+    /**
+     * @param array<string, mixed> $getQuery
+     *
+     * @return array<string, mixed>
+     */
+    private function baseQuery(ResourceObject $ro, array $getQuery): array
+    {
+        $ro->uri = new Uri('app://self/user');
+
+        return $this->injector->getInstance(CommandQuery::class)->ownUris($ro, $getQuery)[0]->query;
     }
 
     private function resource(): ResourceObject

@@ -14,7 +14,6 @@ use BEAR\Resource\ResourceInterface;
 use Ray\Aop\MethodInvocation;
 
 use function array_fill_keys;
-use function array_key_exists;
 use function is_callable;
 use function parse_str;
 use function parse_url;
@@ -39,7 +38,6 @@ final class RefreshTemplateValidator
     public function __construct(
         private readonly ResourceInterface $resource,
         private readonly NamedParamMetasInterface $namedParamMetas,
-        private readonly CacheIdentityFactory $identityFactory,
         private readonly UriTemplates $uriTemplates,
     ) {
     }
@@ -88,13 +86,14 @@ final class RefreshTemplateValidator
         }
 
         parse_str((string) parse_url($uri, PHP_URL_QUERY), $query);
+        $metas = ($this->namedParamMetas)($onGet);
         $missing = [];
-        foreach (($this->namedParamMetas)($onGet) as $name => $param) {
-            if (! $param instanceof RequiredParam || array_key_exists($name, $query) || array_key_exists($this->identityFactory->snakeName($name), $query)) {
+        foreach (OnGetParameters::of($destination)->all() as $parameter) {
+            if (! ($metas[$parameter->name] ?? null) instanceof RequiredParam || $parameter->presentKey($query) !== null) {
                 continue;
             }
 
-            $missing[] = $name;
+            $missing[] = $parameter->name;
         }
 
         if ($missing === []) {

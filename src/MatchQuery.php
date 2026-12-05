@@ -19,11 +19,6 @@ use function sprintf;
  */
 final class MatchQuery implements MatchQueryInterface
 {
-    public function __construct(
-        private readonly CacheIdentityFactory $identityFactory,
-    ) {
-    }
-
     /**
      * {@inheritDoc}
      */
@@ -32,7 +27,7 @@ final class MatchQuery implements MatchQueryInterface
     {
         $getQuery = [];
         $query = $ro->uri->query;
-        foreach (OnGetParameters::of($ro, $this->identityFactory)->all() as $parameter) {
+        foreach (OnGetParameters::of($ro)->all() as $parameter) {
             $key = $parameter->bindingKey($query);
             if ($key === null) {
                 if ($parameter->hasDefault() || $parameter->isBound) {
