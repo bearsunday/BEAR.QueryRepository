@@ -7,15 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.21.0] - 2026-12-05
+## [1.21.0] - 2026-12-06
 
 ### Added
+- `StoragePdoModule($dsnEnv, $usernameEnv, $passwordEnv, $options, $defaultLifetime, $marshallingOptions)` backed by Symfony 8.2's `PdoTagAwareAdapter`: reads are a single primary-key `SELECT`, invalidations physically delete rows via `cache_tags`, credentials are read from environment variables at runtime via `Ray\Di\EnvProvider`, and `$defaultLifetime` defaults to 8,640,000 seconds (100 days; pass `0` explicitly for no expiry). Schedule periodic `prune()` calls to reclaim orphaned `cache_tags` rows. An unreachable PDO store degrades cached GETs and throws `CacheStoreException` on direct writes.
+- `StorageRedisEnvModule($dsnEnv, $options, $defaultLifetime, $marshallingOptions)`: same Redis pool setup as `StorageRedisDsnModule`, but resolves the DSN from an environment variable at runtime via `Ray\Di\EnvProvider` so credentials are never compiled into DI bindings. Unlike `StoragePdoModule`, `$defaultLifetime` `0` or below still uses 8,640,000 seconds so every Redis key stays evictable.
+- `StorageMemcachedEnvModule($serversEnv)`: same Memcached pool setup as `StorageMemcachedModule`, resolving the server list from an environment variable at runtime via `Ray\Di\EnvProvider`.
 - `#[Link(rel: 'collection', href: ...)]` on a row's `onGet()` names the list it belongs to: a write to the row purges the list's URI and the variants that differ only in default-valued parameters, so the list needs no `#[DependsOn]` for its rows. A path-only href (`/posts`) takes the context scheme (`#[ContextScheme]`).
 - The `purge_skipped` log entry (fields `uri`, the write's URI without its query, and `reason`, `unmatched_query`), recorded when a write on a resource without a cache attribute cannot address its own key because its query lacks a required `onGet()` parameter.
 - `AppSurrogateKeyModule($key)` adds the key to every entry this package stores and, as the first key, to the `Surrogate-Key` of each response it stores or writes as a donut, so invalidating the key on the server and at the CDN clears the whole application; a CDN that ignores the keys past a length limit (Fastly: 16,384 bytes) still reads it. Install it before or after `QueryRepositoryModule`.
 - `#[DependsOn(uri: ..., key: ...)]`: `key` names the rows in the body `onGet()` returns, so `#[DependsOn(uri: 'app://self/article?id={id}', key: 'articles')]` with `$this->body['articles'] = [['id' => 1, ...], ['id' => 2, ...]]` depends on `?id=1` and `?id=2`; a row that lacks the variable is skipped, an empty list names no URI, a variable no row holds is read from the body's top level, then from the arguments, and rows that hold none of the template's variables throw `DependsOnNotExpandable`. A body or row list that can be read only once, such as a `Generator`, is left in the body as an `ArrayIterator` with every row, under the keys it yielded unless a key repeats, as with `yield from`, which leaves a list.
 
 ### Changed
+- Requires `ray/di` 2.25 or later (`EnvProvider`).
+- When `save()` returns `false` or throws on a native tag-aware adapter (such as `PdoTagAwareAdapter`), `ResourceStorage` attempts `deleteItem()` so a partial write does not leave an untagged entry behind.
 - `ResourceDonut`, `ResourceBodyEvaluator` and `RefreshAnnotatedCommand` are `@internal`: depend on the interfaces they implement and the modules that bind them. `RefreshAnnotatedCommand`'s constructor and `ResourceDonut::create()`/`refresh()` take new arguments, so code that builds them with `new` has to take them from the injector instead.
 - `ResourceStorageInterface::saveDonut()` now returns `bool` (whether the template entry was saved) instead of `void`; custom `ResourceStorageInterface` implementations must return `bool`.
 - `HttpCache` and `CliHttpCache` take only the `ConditionalRequest` they answer with, and `UriTag`, `EtagSetter` and `Log\Session` require their dependency. Code that builds them with `new` has to pass it, or take them from the injector.
@@ -41,6 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Behaviour change**: binding `AdapterInterface`-`ResourceObjectPool`, in a test context for example, no longer replaces the Memcached store of `StorageMemcachedModule`; bind `TagAwareAdapterInterface`-`ResourceObjectPool` instead.
 
 ### Deprecated
+- `StorageRedisDsnModule`: use `StorageRedisEnvModule` so DSN credentials are read from the environment at runtime instead of being bound with `toInstance()`.
+- `StorageMemcachedModule`: use `StorageMemcachedEnvModule` so server addresses are read from the environment at runtime instead of being bound with `toInstance()`.
 - `ResourceStorageInterface::hasEtag()`: call `validatedEntry()`. A storage of your own still has to implement it.
 - `#[EtagPool]`: nothing reads the qualifier. Remove a binding of your own.
 
