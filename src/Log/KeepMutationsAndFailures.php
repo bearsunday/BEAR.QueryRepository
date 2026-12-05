@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Log;
 
+use BEAR\QueryRepository\Log\Context\CacheErrorContext;
+use BEAR\QueryRepository\Log\Context\CommandContext;
+use BEAR\QueryRepository\Log\Context\InvalidateContext;
+use BEAR\QueryRepository\Log\Context\ManualInvalidateContext;
+use BEAR\QueryRepository\Log\Context\ManualPurgeContext;
+use BEAR\QueryRepository\Log\Context\ManualStoreContext;
+use BEAR\QueryRepository\Log\Context\PreWriteCleanupContext;
 use Koriym\SemanticLogger\LogJson;
 use Override;
 
 use function in_array;
 use function is_array;
-use function is_string;
 use function random_int;
 
 /**
@@ -56,8 +62,7 @@ use function random_int;
  */
 final class KeepMutationsAndFailures implements RetentionPolicyInterface
 {
-    private const MUTATION_SCOPES = ['command', 'manual_store', 'manual_purge', 'manual_invalidate'];
-    private const CLEANUP_MARKER = 'pre_write_cleanup';
+    private const MUTATION_SCOPES = [CommandContext::TYPE, ManualStoreContext::TYPE, ManualPurgeContext::TYPE, ManualInvalidateContext::TYPE];
 
     /** @param int $sampleRate keep 1 session in N regardless of content; 0 disables sampling */
     public function __construct(private int $sampleRate = 0)
@@ -68,8 +73,7 @@ final class KeepMutationsAndFailures implements RetentionPolicyInterface
     public function keeps(LogJson $log): bool
     {
         // The document itself is a node: it carries `log` (like any scope's own children)
-        // but no `type`/`context`/`close`, so the mutation-scope and missing-effect checks
-        // below are no-ops on it and only `hasRealInvalidation`/`childIsNotable` apply -
+        // but no `type`/`context`/`close`, so only the walk of `log` applies to it -
         // which is exactly what finds a bare root-level invalidate.
         if ($this->isNotable($log->jsonSerialize())) {
             return true;
@@ -86,77 +90,37 @@ final class KeepMutationsAndFailures implements RetentionPolicyInterface
     private function isNotable(array $node): bool
     {
         $type = $node['type'] ?? null;
-        if (is_string($type) && in_array($type, self::MUTATION_SCOPES, true)) {
+        if (in_array($type, self::MUTATION_SCOPES, true) || $this->isMissingEffect($node, $type)) {
             return true;
         }
 
-        if ($this->isMissingEffect($node, $type)) {
-            return true;
-        }
-
-        if ($this->hasRealInvalidation($node)) {
-            return true;
-        }
-
-        return $this->childIsNotable($node);
-    }
-
-    /**
-     * @param array<mixed, mixed> $node
-     *
-     * @psalm-suppress MixedAssignment reading a decoded tree: see the class note
-     */
-    private function childIsNotable(array $node): bool
-    {
         $children = $node['log'] ?? null;
-        if (is_array($children)) {
-            foreach ($children as $child) {
-                if (is_array($child) && $this->isNotable($child)) {
+        $previous = null;
+        foreach (is_array($children) ? $children : [] as $child) {
+            if (! is_array($child)) {
+                continue;
+            }
+
+            // An invalidate is pre-write cleanup only when the marker is the event before it among
+            // this scope's own events: a nested open interleaved in `log` neither breaks nor resets
+            // that adjacency.
+            if ($this->isPoint($child)) {
+                $childType = $child['type'] ?? null;
+                if ($childType === InvalidateContext::TYPE && $previous !== PreWriteCleanupContext::TYPE) {
                     return true;
                 }
+
+                $previous = $childType;
+            }
+
+            if ($this->isNotable($child)) {
+                return true;
             }
         }
 
         $close = $node['close'] ?? null;
 
         return is_array($close) && $this->isNotable($close);
-    }
-
-    /**
-     * An invalidate is pre-write cleanup only when the marker precedes it among this scope's
-     * own events - nested opens interleaved in `log` are skipped, not reset against
-     *
-     * Adjacency is among events only: a nested open sitting between two events in `children`
-     * (semantic-logger#50's single ordered list) must not break the sequence, the same as it
-     * could never appear inside the old shape's separate `events` list.
-     *
-     * @param array<mixed, mixed> $node
-     *
-     * @psalm-suppress MixedAssignment reading a decoded tree: see the class note
-     */
-    private function hasRealInvalidation(array $node): bool
-    {
-        $children = $node['log'] ?? null;
-        if (! is_array($children)) {
-            return false;
-        }
-
-        $previous = null;
-        foreach ($children as $child) {
-            if (! is_array($child) || ! $this->isPoint($child)) {
-                continue; // a nested open, not this scope's own event
-            }
-
-            // is_array() narrows rather than guards: a point in the public tree is always a map
-            $type = $child['type'] ?? null;
-            if ($type === 'invalidate' && $previous !== self::CLEANUP_MARKER) {
-                return true;
-            }
-
-            $previous = is_string($type) ? $type : null;
-        }
-
-        return false;
     }
 
     /**
@@ -195,6 +159,6 @@ final class KeepMutationsAndFailures implements RetentionPolicyInterface
 
         // A read that threw is availability, and its monitoring saw it first; a write that threw
         // aborted a store or an invalidation, which nothing else records.
-        return $type === 'cache_error' && ($context['operation'] ?? null) === 'write';
+        return $type === CacheErrorContext::TYPE && ($context['operation'] ?? null) === 'write';
     }
 }
