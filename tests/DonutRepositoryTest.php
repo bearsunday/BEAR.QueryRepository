@@ -378,7 +378,7 @@ class DonutRepositoryTest extends TestCase
         // no longer roots a manual_invalidate of its own — belongs to that one scope.
         $this->assertSame([], self::rootPointTypes($tree), 'nothing is left bare at the session root');
         $this->assertSame(
-            [['put_donut', 'cdn_headers', 'pre_write_cleanup', 'invalidate', 'save_donut_view', 'save_donut']],
+            [['depends_on', 'put_donut', 'cdn_headers', 'pre_write_cleanup', 'invalidate', 'save_donut_view', 'save_donut']],
             self::scopeEventTypeSequences($tree),
         );
     }
@@ -399,7 +399,7 @@ class DonutRepositoryTest extends TestCase
         // rendered view, so the shape is the same minus the two page-level saves.
         $this->assertSame([], self::rootPointTypes($tree), 'nothing is left bare at the session root');
         $this->assertSame(
-            [['put_donut', 'cdn_headers', 'pre_write_cleanup', 'invalidate', 'save_donut']],
+            [['depends_on', 'put_donut', 'cdn_headers', 'pre_write_cleanup', 'invalidate', 'save_donut']],
             self::scopeEventTypeSequences($tree),
         );
     }

@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `pool_error` names the key of every failed read the adapter reports, several keys joined by `, `, with control characters percent-encoded.
 - `StorageMemcachedModule` stores resources in Memcached under `ProdQueryRepositoryModule`, which BEAR.Package's `prod` context installs; unless the module was overridden in the application's prod module, they went to the local cache (APCu or files) of each server.
+- On a concurrent runtime (RoadRunner, a Swoole coroutine), `Log\ShutdownFlush` refuses every later `arm()` as it refused the first, and a logger restored from a compiled application is refused again; a second logger and a restored one recorded sessions that nothing flushed.
+- `ResourceDonut::create()` puts the embedded requests back in `$ro->body` once a `#[CacheableResponse]` or `#[DonutCache]` page is rendered; a page stored as a template kept the internal `DonutRequest` wrappers there, which hid its holes from a later `putStatic()`/`putDonut()` of that page.
 
 ## [Unreleased]
 

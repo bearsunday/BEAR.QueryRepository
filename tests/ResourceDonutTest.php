@@ -13,6 +13,7 @@ use BEAR\Resource\RequestInterface;
 use BEAR\Resource\Resource;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
+use FakeVendor\HelloWorld\Resource\App\Counter;
 use Madapaja\TwigModule\TwigModule;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -26,8 +27,11 @@ use function assert;
 use function dirname;
 use function htmlspecialchars;
 use function http_build_query;
+use function json_decode;
+use function json_encode;
 
 use const ENT_QUOTES;
+use const JSON_THROW_ON_ERROR;
 
 class ResourceDonutTest extends TestCase
 {
@@ -288,6 +292,25 @@ class ResourceDonutTest extends TestCase
         ResourceDonut::create($ro, new DonutRenderer(), $this->dependencies($ro->uri), null, false);
 
         $this->assertStringContainsString('plain-donut-hole:plain', (string) $ro->view);
+    }
+
+    public function testCreateRestoresEmbeddedRequestsOnTheTemplatePath(): void
+    {
+        Counter::$calls = 0;
+        $ro = $this->resource->newInstance('page://self/html/donut-cache-with-throwing-hole');
+        $resource = $this->resource;
+        assert($resource instanceof Resource);
+        $holeRequest = $resource->get->uri('app://self/counter');
+        assert($holeRequest instanceof AbstractRequest);
+        $ro->body = ['secret' => $holeRequest];
+
+        ResourceDonut::create($ro, new DonutRenderer(), $this->dependencies($ro->uri), null, false);
+
+        $this->assertIsArray($ro->body);
+        $this->assertSame($holeRequest, $ro->body['secret'], 'the template path restores the original embedded request');
+        $encoded = json_decode(json_encode($ro, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(['secret' => ['call' => 1, 'tag' => null]], $encoded);
+        $this->assertSame(1, Counter::$calls, 'encoding the restored request reuses the memoized result without re-running the hole');
     }
 
     /**

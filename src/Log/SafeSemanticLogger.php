@@ -62,7 +62,6 @@ final class SafeSemanticLogger implements SemanticLoggerInterface, TopLevelAware
         }
 
         $this->silent = true;
-        $this->sink = null;
     }
 
     /** The session of the request in progress, or the silent one once recording has stopped */

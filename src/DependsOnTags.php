@@ -20,7 +20,6 @@ final readonly class DependsOnTags
 {
     public function __construct(
         private DependsOnRows $rows,
-        private CacheIdentityFactory $identityFactory,
         private DependsOnTemplates $templates,
         private UriTemplates $uriTemplates,
     ) {
@@ -44,7 +43,7 @@ final readonly class DependsOnTags
      */
     private function fromResult(ResourceObject $ro, array $declarations): array
     {
-        $onGet = OnGetParameters::of($ro, $this->identityFactory);
+        $onGet = OnGetParameters::of($ro);
         $query = $ro->uri->query;
         $arguments = [];
         foreach ($onGet->all() as $parameter) {
