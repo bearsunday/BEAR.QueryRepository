@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Exception\CacheStoreException;
 use BEAR\QueryRepository\Log\Context\InvalidateContext;
 use BEAR\QueryRepository\Log\Context\SaveDonutContext;
 use BEAR\QueryRepository\Log\Context\SaveDonutViewContext;
 use BEAR\QueryRepository\Log\Context\SaveValueContext;
 use BEAR\QueryRepository\Log\Context\SaveViewContext;
+use BEAR\QueryRepository\Log\PoolErrorLogger;
+use BEAR\QueryRepository\Log\TopLevelLogger;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\AbstractUri;
@@ -37,6 +40,8 @@ use function unserialize;
 
 class ResourceStorageTest extends TestCase
 {
+    use SemanticLogTreeTrait;
+
     private ResourceStorage $storage;
     private Index $ro;
     private InjectorInterface $injector;
@@ -379,6 +384,33 @@ class ResourceStorageTest extends TestCase
         $this->assertFalse($context->roPoolInvalidated);
         $this->assertSame(['tags', 'roPool', 'cdn', 'durationMs'], array_keys($context->jsonSerialize()));
         $this->assertSame('failed', $context->jsonSerialize()['roPool']);
+    }
+
+    public function testTopLevelInvalidateScopeHoldsThePoolErrorAndClosesWhenThePoolThrows(): void
+    {
+        $logger = new TopLevelLogger();
+        $poolLogger = new PoolErrorLogger($logger);
+        $pool = $this->createStub(TagAwareAdapterInterface::class);
+        $pool->method('invalidateTags')->willReturnCallback(static function () use ($poolLogger): never {
+            $poolLogger->error('Failed to invalidate tags', ['key' => '_user_']);
+
+            throw new RuntimeException('cache server down');
+        });
+        $storage = self::getResourceStorageInstance($logger, roPool: $pool);
+
+        try {
+            $storage->invalidateTags(['_user_']);
+            $this->fail('Expected the pool failure to propagate');
+        } catch (CacheStoreException $e) {
+            $this->assertSame('cache server down', $e->getPrevious()?->getMessage());
+        }
+
+        $this->assertTrue($logger->isTopLevel());
+        $tree = $this->flushAndValidate($logger);
+        $this->assertSame(['manual_invalidate', 'pool_error', 'manual_invalidate_result'], self::collectTypes($tree));
+        $this->assertSame([], self::rootPointTypes($tree), 'the pool error is inside the scope that names the tags');
+        $this->assertStringContainsString('"_user_"', (string) self::contextJsonOf($tree, 'manual_invalidate'));
+        $this->assertStringContainsString('"result":"failed"', (string) self::closeContextJsonOf($tree, 'manual_invalidate_result'));
     }
 
     private function dependencies(AbstractUri $uri): Dependencies
