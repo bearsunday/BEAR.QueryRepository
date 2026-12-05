@@ -113,24 +113,22 @@ final class KeepMutationsAndFailures implements RetentionPolicyInterface
     {
         $previous = null;
         foreach ($children as $child) {
-            if (! is_array($child)) {
-                continue;
-            }
+            if (is_array($child)) {
+                // An invalidate is pre-write cleanup only when the marker is the event before it among
+                // this scope's own events: a nested open interleaved in `log` neither breaks nor resets
+                // that adjacency.
+                if ($this->isPoint($child)) {
+                    $childType = $child['type'] ?? null;
+                    if ($childType === InvalidateContext::TYPE && $previous !== PreWriteCleanupContext::TYPE) {
+                        return true;
+                    }
 
-            // An invalidate is pre-write cleanup only when the marker is the event before it among
-            // this scope's own events: a nested open interleaved in `log` neither breaks nor resets
-            // that adjacency.
-            if ($this->isPoint($child)) {
-                $childType = $child['type'] ?? null;
-                if ($childType === InvalidateContext::TYPE && $previous !== PreWriteCleanupContext::TYPE) {
-                    return true;
+                    $previous = $childType;
                 }
 
-                $previous = $childType;
-            }
-
-            if ($this->isNotable($child)) {
-                return true;
+                if ($this->isNotable($child)) {
+                    return true;
+                }
             }
         }
 
