@@ -31,6 +31,7 @@ use function assert;
  *    the flush sink (when one is bound) is armed from there.
  *
  * @internal
+ * @deprecated No longer used: the log modules record with one logger per process and flush it with {@see LogFlush}.
  */
 final class SafeSemanticLogger implements SemanticLoggerInterface, TopLevelAwareInterface
 {

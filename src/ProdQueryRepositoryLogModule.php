@@ -4,18 +4,12 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
-use BEAR\QueryRepository\Log\ConcurrentRuntimeInterface;
-use BEAR\QueryRepository\Log\HostRuntime;
+use BEAR\QueryRepository\Log\CacheLoggerProvider;
 use BEAR\QueryRepository\Log\KeepMutationsAndFailures;
-use BEAR\QueryRepository\Log\LogSinkInterface;
 use BEAR\QueryRepository\Log\LogStreamWriter;
 use BEAR\QueryRepository\Log\LogWriterInterface;
 use BEAR\QueryRepository\Log\PolicyLogWriter;
-use BEAR\QueryRepository\Log\ProcessSession;
 use BEAR\QueryRepository\Log\RetentionPolicyInterface;
-use BEAR\QueryRepository\Log\SafeSemanticLoggerProvider;
-use BEAR\QueryRepository\Log\SessionStoreInterface;
-use BEAR\QueryRepository\Log\ShutdownFlushProvider;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\RepositoryModule\Annotation\LogDestination;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
@@ -35,10 +29,10 @@ use Ray\Di\Scope;
  * more accurate at it. What metrics cannot answer is which tags a purge reached, because a
  * cache write that never happened leaves nothing behind but this log.
  *
- * Requires a host where one process serves one request (PHP-FPM, a CLI script). Where the sink
- * can prove otherwise - a RoadRunner worker, or inside a Swoole coroutine - it refuses to arm,
- * says so through `error_log()` and recording stays off, because nothing would drain the session;
- * see issue #179. A long-lived CLI consumer is the same hazard and is not detectable.
+ * Requires a host where one process serves one request (PHP-FPM, a CLI script): the session is
+ * written when the process shuts down. On a RoadRunner worker or inside a Swoole coroutine
+ * recording stays off and `error_log()` says so, because nothing would drain the session; see
+ * issue #179. A long-lived CLI consumer is the same hazard and is not detectable.
  *
  * An app that wants to force full recording implements RetentionPolicyInterface and binds it
  * after installing this module - the writer resolves the policy through DI, so the app's binding
@@ -69,11 +63,8 @@ final class ProdQueryRepositoryLogModule extends AbstractModule
         $this->bind(RetentionPolicyInterface::class)->toConstructor(KeepMutationsAndFailures::class, ['sampleRate' => self::SAMPLE_RATE]);
         $this->bind(LogWriterInterface::class)->annotatedWith(LogDestination::class)->toConstructor(LogStreamWriter::class, ['stream' => self::STREAM]);
         $this->bind(LogWriterInterface::class)->toConstructor(PolicyLogWriter::class, ['writer' => LogDestination::class]);
-        $this->bind(LogSinkInterface::class)->toProvider(ShutdownFlushProvider::class)->in(Scope::SINGLETON);
-        $this->bind(ConcurrentRuntimeInterface::class)->to(HostRuntime::class);
-        // ShutdownFlushProvider injects this set, which must exist even when an app adds no writer
+        // CacheLoggerProvider injects this set, which must exist even when an app adds no writer
         MultiBinder::newInstance($this, LogWriterInterface::class);
-        $this->bind(SessionStoreInterface::class)->to(ProcessSession::class)->in(Scope::SINGLETON);
-        $this->bind(SemanticLoggerInterface::class)->annotatedWith(CacheLog::class)->toProvider(SafeSemanticLoggerProvider::class)->in(Scope::SINGLETON);
+        $this->bind(SemanticLoggerInterface::class)->annotatedWith(CacheLog::class)->toProvider(CacheLoggerProvider::class)->in(Scope::SINGLETON);
     }
 }

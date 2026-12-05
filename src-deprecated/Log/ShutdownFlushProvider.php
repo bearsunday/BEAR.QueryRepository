@@ -16,6 +16,7 @@ use Ray\Di\ProviderInterface;
  *
  * @implements ProviderInterface<ShutdownFlush>
  * @internal
+ * @deprecated No longer used: the log modules record with one logger per process and flush it with {@see LogFlush}.
  */
 final class ShutdownFlushProvider implements ProviderInterface
 {

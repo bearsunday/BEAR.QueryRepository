@@ -17,6 +17,8 @@ use Koriym\SemanticLogger\SemanticLoggerInterface;
  *
  * Implementations must be serializable (the compiled app carries them between requests) and
  * must arm again after unserialize, which is the only hook that runs on every request.
+ *
+ * @deprecated No longer used: the log modules record with one logger per process and flush it with {@see LogFlush}.
  */
 interface LogSinkInterface
 {
