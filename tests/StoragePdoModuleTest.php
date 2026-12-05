@@ -16,13 +16,19 @@ use LogicException;
 use PDO;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
+use Psr\Cache\CacheItemInterface;
 use Ray\Compiler\CompiledInjector;
 use Ray\Compiler\Compiler;
+use Ray\Di\AbstractModule;
 use Ray\Di\Exception\EnvNotFound;
 use Ray\Di\Injector;
 use ReflectionProperty;
+use RuntimeException;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\PdoTagAwareAdapter;
+use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
+use Symfony\Component\Cache\CacheItem;
 use Symfony\Component\Cache\Marshaller\DefaultMarshaller;
 use Symfony\Component\Cache\Marshaller\DeflateMarshaller;
 
@@ -370,6 +376,100 @@ final class StoragePdoModuleTest extends TestCase
 
         $this->expectException(CacheStoreException::class);
         $storage->saveValue($direct, 0);
+    }
+
+    public function testThrowingSaveCleansUpNativePoolAndPreservesOriginalError(): void
+    {
+        $throwingPool = new class implements TagAwareAdapterInterface {
+            /** @var list<string> */
+            public array $deletedKeys = [];
+            private TagAwareAdapter $items;
+
+            public function __construct()
+            {
+                $this->items = new TagAwareAdapter(new ArrayAdapter());
+            }
+
+            public function getItem(mixed $key): CacheItem
+            {
+                return $this->items->getItem((string) $key);
+            }
+
+            /** @return iterable<string, CacheItem> */
+            public function getItems(array $keys = []): iterable
+            {
+                return [];
+            }
+
+            public function hasItem(mixed $key): bool
+            {
+                return false;
+            }
+
+            public function clear(string $prefix = ''): bool
+            {
+                return true;
+            }
+
+            public function deleteItem(mixed $key): bool
+            {
+                $this->deletedKeys[] = (string) $key;
+
+                throw new RuntimeException('cleanup failed');
+            }
+
+            public function deleteItems(array $keys): bool
+            {
+                return true;
+            }
+
+            public function save(CacheItemInterface $item): bool
+            {
+                throw new RuntimeException('tag write threw');
+            }
+
+            public function saveDeferred(CacheItemInterface $item): bool
+            {
+                return false;
+            }
+
+            public function commit(): bool
+            {
+                return false;
+            }
+
+            public function invalidateTags(array $tags): bool
+            {
+                return true;
+            }
+        };
+
+        $module = ModuleFactory::getInstance('FakeVendor\HelloWorld');
+        $module->override(new class ($throwingPool) extends AbstractModule {
+            public function __construct(private readonly TagAwareAdapterInterface $pool)
+            {
+                parent::__construct();
+            }
+
+            protected function configure(): void
+            {
+                $this->bind(TagAwareAdapterInterface::class)->annotatedWith(ResourceObjectPool::class)->toInstance($this->pool);
+            }
+        });
+
+        $storage = (new Injector($module, __DIR__ . '/tmp'))->getInstance(ResourceStorageInterface::class);
+        $ro = new User();
+        $ro->uri = new Uri('app://self/user?id=99');
+        $ro->body = ['id' => 99];
+
+        try {
+            $storage->saveValue($ro, 0);
+            $this->fail('Expected CacheStoreException');
+        } catch (CacheStoreException $e) {
+            $this->assertSame('tag write threw', $e->getPrevious()?->getMessage());
+            $this->assertCount(1, $throwingPool->deletedKeys);
+            $this->assertStringStartsWith('ro-', $throwingPool->deletedKeys[0]);
+        }
     }
 
     private function queryInt(PDO $pdo, string $sql): int
