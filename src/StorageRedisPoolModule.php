@@ -12,7 +12,6 @@ use Override;
 use Psr\Log\LoggerInterface;
 use Ray\Di\AbstractModule;
 use Ray\Di\InjectionPoints;
-use Ray\Di\ProviderInterface;
 use Ray\Di\Scope;
 use Ray\PsrCacheModule\Annotation\CacheNamespace;
 use ReflectionException;
@@ -63,12 +62,10 @@ final class StorageRedisPoolModule extends AbstractModule
     {
         $this->bind()->annotatedWith(RedisDsnOptions::class)->toInstance($this->options);
         $this->bind()->annotatedWith(MarshallerOptions::class)->toInstance($this->marshallingOptions);
-        $this->bind(ProviderInterface::class)->annotatedWith('redis')->to(RedisDsnProvider::class);
         $this->bind()->annotatedWith('redis')->toProvider(RedisDsnProvider::class);
         $this->bind()->annotatedWith('defaultLifetime')->toInstance($this->defaultLifetime > 0 ? $this->defaultLifetime : self::UNSET_LIFETIME);
         $this->bind()->annotatedWith('tagLifetime')->toInstance(self::TAG_LIFETIME);
         $this->bind()->annotatedWith('knownTagVersionsTtl')->toInstance(0.0);
-        $this->bind(ProviderInterface::class)->annotatedWith('marshaller')->to(MarshallerProvider::class);
         $this->bind(MarshallerInterface::class)->annotatedWith('marshaller')->toProvider(MarshallerProvider::class);
         $this->bind(LoggerInterface::class)->annotatedWith('poolError')->to(PoolErrorLogger::class);
         // The adapters report backend failures to a PSR-3 logger instead of throwing, so the

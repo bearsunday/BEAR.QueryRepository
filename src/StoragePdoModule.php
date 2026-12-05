@@ -13,7 +13,6 @@ use Psr\Log\LoggerInterface;
 use Ray\Di\AbstractModule;
 use Ray\Di\EnvProvider;
 use Ray\Di\InjectionPoints;
-use Ray\Di\ProviderInterface;
 use Ray\Di\Scope;
 use Ray\PsrCacheModule\Annotation\CacheNamespace;
 use ReflectionException;
@@ -77,7 +76,6 @@ final class StoragePdoModule extends AbstractModule
         $this->bind()->annotatedWith(self::OPTIONS_BINDING)->toProvider(PdoOptionsProvider::class);
         $this->bind()->annotatedWith(self::DEFAULT_LIFETIME_BINDING)->toInstance(max(0, $this->defaultLifetime));
         $this->bind()->annotatedWith(MarshallerOptions::class)->toInstance($this->marshallingOptions);
-        $this->bind(ProviderInterface::class)->annotatedWith('marshaller')->to(MarshallerProvider::class);
         $this->bind(MarshallerInterface::class)->annotatedWith('marshaller')->toProvider(MarshallerProvider::class);
         $this->bind(LoggerInterface::class)->annotatedWith('poolError')->to(PoolErrorLogger::class);
         $this->bind(TagAwareAdapterInterface::class)->annotatedWith(ResourceObjectPool::class)->toConstructor(
