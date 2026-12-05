@@ -19,7 +19,7 @@
         "ext-zlib": "*",
         "bear/resource": "^1.36",
         "bear/sunday": "^1.10",
-        "koriym/semantic-logger": "^0.12",
+        "koriym/semantic-logger": "^1.0",
         "psr/cache": "^1.0 || ^2.0 || ^3.0",
         "psr/log": "^2.0 || ^3.0",
         "ray/aop": "^2.19.1",

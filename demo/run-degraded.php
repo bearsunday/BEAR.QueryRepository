@@ -44,7 +44,7 @@ declare(strict_types=1);
  * The tree is rendered compactly (one line per entry — the view
  * `vendor/bin/stree <file>` prints) because what matters here is each entry's
  * outcome fields, not the shape of a deep embed tree. Every session validates
- * itself offline against docs/schemas/context with failOnDiagnostics on: these
+ * itself offline against docs/schemas/context, diagnostics included: these
  * are domain failures, so the log must record all of them while staying free of
  * logger diagnostics.
  */

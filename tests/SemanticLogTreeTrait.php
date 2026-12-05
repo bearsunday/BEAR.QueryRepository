@@ -6,7 +6,6 @@ namespace BEAR\QueryRepository;
 
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Koriym\SemanticLogger\SemanticLogValidator;
-use RuntimeException;
 
 use function array_filter;
 use function array_values;
@@ -16,8 +15,6 @@ use function is_array;
 use function is_string;
 use function json_encode;
 use function max;
-use function ob_get_clean;
-use function ob_start;
 use function str_contains;
 use function sys_get_temp_dir;
 use function tempnam;
@@ -42,8 +39,8 @@ trait SemanticLogTreeTrait
     /**
      * Flush the logger and assert every entry validates against docs/schemas/context
      *
-     * Since koriym/semantic-logger 0.9 the logger never throws — protocol misuse is
-     * recorded in-band as core `semantic_logger_error` diagnostics — so the gate lives
+     * The logger never throws — protocol misuse is recorded in-band as core
+     * `semantic_logger_error` diagnostics — so the gate lives
      * on the reading side: a scenario that leaves a scope unclosed or closes out of
      * order fails here instead of passing silently.
      *
@@ -76,20 +73,14 @@ trait SemanticLogTreeTrait
         file_put_contents($file, (string) json_encode($tree, JSON_UNESCAPED_SLASHES));
         $schemaDir = dirname(__DIR__) . '/docs/schemas/context';
 
-        $failure = null;
-        ob_start();
         try {
-            (new SemanticLogValidator())->validate($file, $schemaDir, $failOnDiagnostics);
-        } catch (RuntimeException $e) {
-            $failure = $e;
+            $result = (new SemanticLogValidator())->validate($file, $schemaDir);
         } finally {
-            $report = (string) ob_get_clean();
             unlink($file);
         }
 
-        if ($failure !== null) {
-            self::fail($failure->getMessage() . "\n" . $report); // the validator's own per-entry report
-        }
+        $problems = $failOnDiagnostics ? [...$result->violations, ...$result->diagnostics] : $result->violations;
+        self::assertSame([], $problems);
 
         return $tree;
     }

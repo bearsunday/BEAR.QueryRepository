@@ -75,7 +75,7 @@ final class KeepMutationsAndFailures implements RetentionPolicyInterface
         // The document itself is a node: it carries `log` (like any scope's own children)
         // but no `type`/`context`/`close`, so only the walk of `log` applies to it -
         // which is exactly what finds a bare root-level invalidate.
-        if ($this->isNotable($log->jsonSerialize())) {
+        if ($this->isNotable($log->toArray())) {
             return true;
         }
 

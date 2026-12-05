@@ -67,7 +67,7 @@ final class LogFileWriter implements LogWriterInterface
     #[Override]
     public function write(LogJson $log): void
     {
-        if ($log->records === []) {
+        if ($log->isEmpty()) {
             return; // nothing was recorded: an empty file would claim a request had no cache activity
         }
 
