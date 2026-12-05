@@ -22,6 +22,7 @@ use Symfony\Component\Cache\Marshaller\DeflateMarshaller;
 use function assert;
 use function bin2hex;
 use function file_get_contents;
+use function getenv;
 use function glob;
 use function is_dir;
 use function is_file;
@@ -41,12 +42,21 @@ final class StorageRedisEnvModuleTest extends TestCase
     private const ENV_DSN = 'BQR_TEST_REDIS_DSN';
     private const UNREACHABLE = 'redis://127.0.0.1:1';
 
+    private string|false $savedDsnEnv = false;
+
     /** @var list<string> */
     private array $tempDirs = [];
 
+    protected function setUp(): void
+    {
+        $this->savedDsnEnv = getenv(self::ENV_DSN);
+        putenv(self::ENV_DSN);
+    }
+
     protected function tearDown(): void
     {
-        putenv(self::ENV_DSN);
+        putenv($this->savedDsnEnv === false ? self::ENV_DSN : self::ENV_DSN . '=' . $this->savedDsnEnv);
+        $this->savedDsnEnv = false;
 
         foreach ($this->tempDirs as $dir) {
             $this->removeDir($dir);

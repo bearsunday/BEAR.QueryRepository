@@ -241,7 +241,8 @@ PDO settings:
 
 - DSN and optional username/password are read from environment variables at runtime via `Ray\Di\EnvProvider`.
 - Tables (`cache_items` and `cache_tags`) are created on first save when the DB user has `CREATE TABLE` permission; in production without DDL grants, create them ahead of time.
-- Schedule periodic `prune()` calls on the pool to clean orphaned `cache_tags` rows left after `invalidateTags()`.
+- Schedule periodic `prune()` calls on the pool to clean orphaned `cache_tags` rows left after `invalidateTags()`. When deploying a new namespace via `CacheVersionModule` (e.g. `v1` to `v2`), run `prune()` on a `PdoTagAwareAdapter` instance with an empty namespace (`''`) and the same table options so expired items and tags from retired namespaces are also reclaimed.
+- `PdoTagAwareAdapter` writes `cache_items` and `cache_tags` without a transaction (upstream Symfony behavior). `ResourceStorage` deletes the item on a failed `save()`, and the default 100-day `$defaultLifetime` bounds any entry left behind by a double write+cleanup failure; pass `defaultLifetime: 0` only when accepting that trade-off.
 - An unreachable database degrades cached GET requests (serving 200 without cache) and throws `CacheStoreException` on direct writes.
 
 ### StorageMemcachedModule

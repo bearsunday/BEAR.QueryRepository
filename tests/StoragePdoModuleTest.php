@@ -30,6 +30,7 @@ use function assert;
 use function bin2hex;
 use function class_exists;
 use function file_get_contents;
+use function getenv;
 use function glob;
 use function is_dir;
 use function is_file;
@@ -51,14 +52,27 @@ final class StoragePdoModuleTest extends TestCase
     private const ENV_USER = 'BQR_TEST_PDO_USER';
     private const ENV_PASS = 'BQR_TEST_PDO_PASS';
 
+    /** @var array<string, string|false> */
+    private array $savedEnv = [];
+
     /** @var list<string> */
     private array $tempDirs = [];
 
+    protected function setUp(): void
+    {
+        foreach ([self::ENV_DSN, self::ENV_USER, self::ENV_PASS] as $name) {
+            $this->savedEnv[$name] = getenv($name);
+            putenv($name);
+        }
+    }
+
     protected function tearDown(): void
     {
-        putenv(self::ENV_DSN);
-        putenv(self::ENV_USER);
-        putenv(self::ENV_PASS);
+        foreach ($this->savedEnv as $name => $value) {
+            putenv($value === false ? $name : $name . '=' . $value);
+        }
+
+        $this->savedEnv = [];
 
         foreach ($this->tempDirs as $dir) {
             $this->removeDir($dir);
