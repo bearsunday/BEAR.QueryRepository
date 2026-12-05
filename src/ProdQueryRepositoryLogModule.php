@@ -6,6 +6,8 @@ namespace BEAR\QueryRepository;
 
 use BEAR\QueryRepository\Log\CacheLoggerProvider;
 use BEAR\QueryRepository\Log\KeepMutationsAndFailures;
+use BEAR\QueryRepository\Log\LogFlush;
+use BEAR\QueryRepository\Log\LogFlushProvider;
 use BEAR\QueryRepository\Log\LogStreamWriter;
 use BEAR\QueryRepository\Log\LogWriterInterface;
 use BEAR\QueryRepository\Log\PolicyLogWriter;
@@ -63,8 +65,9 @@ final class ProdQueryRepositoryLogModule extends AbstractModule
         $this->bind(RetentionPolicyInterface::class)->toConstructor(KeepMutationsAndFailures::class, ['sampleRate' => self::SAMPLE_RATE]);
         $this->bind(LogWriterInterface::class)->annotatedWith(LogDestination::class)->toConstructor(LogStreamWriter::class, ['stream' => self::STREAM]);
         $this->bind(LogWriterInterface::class)->toConstructor(PolicyLogWriter::class, ['writer' => LogDestination::class]);
-        // CacheLoggerProvider injects this set, which must exist even when an app adds no writer
+        // LogFlushProvider injects this set, which must exist even when an app adds no writer
         MultiBinder::newInstance($this, LogWriterInterface::class);
+        $this->bind(LogFlush::class)->toProvider(LogFlushProvider::class);
         $this->bind(SemanticLoggerInterface::class)->annotatedWith(CacheLog::class)->toProvider(CacheLoggerProvider::class)->in(Scope::SINGLETON);
     }
 }

@@ -7,8 +7,6 @@ namespace BEAR\QueryRepository\Log;
 use Koriym\SemanticLogger\NullSemanticLogger;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
-use Ray\Di\Di\Set;
-use Ray\Di\MultiBinding\Map;
 use Ray\Di\ProviderInterface;
 
 use function class_exists;
@@ -27,11 +25,8 @@ final class CacheLoggerProvider implements ProviderInterface
     /** A string, so static analysis needs no ext-swoole */
     private const SWOOLE_COROUTINE = 'Swoole\Coroutine';
 
-    /** @param Map<LogWriterInterface> $receivers */
     public function __construct(
-        private LogWriterInterface $writer,
-        #[Set(LogWriterInterface::class)]
-        private Map $receivers,
+        private LogFlush $flush,
     ) {
     }
 
@@ -48,7 +43,7 @@ final class CacheLoggerProvider implements ProviderInterface
         }
 
         $logger = new TopLevelLogger();
-        $flush = new LogFlush($this->writer, $this->receivers->getIterator());
+        $flush = $this->flush;
         register_shutdown_function(static fn () => $flush->flush($logger));
 
         return $logger;

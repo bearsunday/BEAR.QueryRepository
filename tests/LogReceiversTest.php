@@ -7,6 +7,7 @@ namespace BEAR\QueryRepository;
 use BEAR\QueryRepository\Log\Context\CacheHitContext;
 use BEAR\QueryRepository\Log\Context\GetContext;
 use BEAR\QueryRepository\Log\LogFlush;
+use BEAR\QueryRepository\Log\LogWriterInterface;
 use BEAR\QueryRepository\Log\TopLevelLogger;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use FilesystemIterator;
@@ -18,6 +19,7 @@ use Ray\Compiler\CompiledInjector;
 use Ray\Compiler\Compiler;
 use Ray\Di\AbstractModule;
 use Ray\Di\Injector;
+use Ray\Di\MultiBinder;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
@@ -31,9 +33,14 @@ use function ini_set;
 use function is_dir;
 use function mkdir;
 use function random_bytes;
+use function restore_error_handler;
 use function rmdir;
+use function set_error_handler;
 use function sys_get_temp_dir;
 use function unlink;
+
+use const E_DEPRECATED;
+use const E_USER_DEPRECATED;
 
 /** One flush, every receiver: the bound writer gets the session first, then each writer an app adds */
 final class LogReceiversTest extends TestCase
@@ -130,6 +137,89 @@ final class LogReceiversTest extends TestCase
         $logger = (new CompiledInjector($scriptDir))->getInstance(SemanticLoggerInterface::class, CacheLog::class);
 
         $this->assertInstanceOf(TopLevelLogger::class, $logger);
+    }
+
+    /** @return array<string, array{AbstractModule, list<class-string>}> */
+    public static function logModulesWithFakeWriters(): array
+    {
+        $cases = [];
+        foreach (['dev', 'prod'] as $name) {
+            $cases[$name . ', no receiver'] = [self::withFakeWriters(self::logModulesAlone()[$name][0], false), [FakePrimaryWriter::class]];
+            $cases[$name . ', one receiver'] = [self::withFakeWriters(self::logModulesAlone()[$name][0], true), [FakePrimaryWriter::class, FakeFirstReceiver::class]];
+        }
+
+        return $cases;
+    }
+
+    /** @param list<class-string> $writers */
+    #[DataProvider('logModulesWithFakeWriters')]
+    public function testAHostGetsLogFlushWithTheBoundWriterAndEveryReceiver(AbstractModule $logModule, array $writers): void
+    {
+        $deprecations = $this->deprecationsOf(function () use ($logModule): void {
+            (new Injector($logModule, __DIR__ . '/tmp'))->getInstance(LogFlush::class)->flush($this->session());
+        });
+
+        $this->assertSame([], $deprecations, 'an unbound LogFlush would be built just in time, without the receivers');
+        $this->assertSame($writers, array_column(FakeSessionRecord::$received, 0));
+    }
+
+    /** @param list<class-string> $writers */
+    #[DataProvider('logModulesWithFakeWriters')]
+    public function testACompiledHostGetsLogFlushWithTheBoundWriterAndEveryReceiver(AbstractModule $logModule, array $writers): void
+    {
+        $scriptDir = $this->logDir . '-di';
+        mkdir($scriptDir, 0700, true);
+        (new Compiler())->compile($logModule, $scriptDir);
+
+        $deprecations = $this->deprecationsOf(function () use ($scriptDir): void {
+            (new CompiledInjector($scriptDir))->getInstance(LogFlush::class)->flush($this->session());
+        });
+
+        $this->assertSame([], $deprecations);
+        $this->assertSame($writers, array_column(FakeSessionRecord::$received, 0));
+    }
+
+    private static function withFakeWriters(AbstractModule $logModule, bool $receiver): AbstractModule
+    {
+        $logModule->override(new class extends AbstractModule {
+            #[Override]
+            protected function configure(): void
+            {
+                $this->bind(LogWriterInterface::class)->to(FakePrimaryWriter::class);
+            }
+        });
+        if (! $receiver) {
+            return $logModule;
+        }
+
+        $logModule->install(new class extends AbstractModule {
+            #[Override]
+            protected function configure(): void
+            {
+                $this->bind(FakeFirstReceiver::class);
+                MultiBinder::newInstance($this, LogWriterInterface::class)->addBinding()->to(FakeFirstReceiver::class);
+            }
+        });
+
+        return $logModule;
+    }
+
+    /** @return list<string> */
+    private function deprecationsOf(callable $run): array
+    {
+        $deprecations = [];
+        set_error_handler(static function (int $no, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, E_DEPRECATED | E_USER_DEPRECATED);
+        try {
+            $run();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $deprecations;
     }
 
     private function session(): TopLevelLogger
