@@ -17,6 +17,8 @@ use Closure;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Ray\Aop\MethodInvocation;
 
+use function intval;
+
 /**
  * The logging scope of a write; its commands run only for a result below 400
  *
@@ -46,7 +48,7 @@ final readonly class CommandScope
                 $commands();
             }
         } finally {
-            $this->logger->close(new CommandResultContext($ro->code), $openId);
+            $this->logger->close(new CommandResultContext(intval($ro->code)), $openId);
         }
     }
 

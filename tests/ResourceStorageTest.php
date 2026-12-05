@@ -215,6 +215,15 @@ class ResourceStorageTest extends TestCase
         $this->assertNull($this->storage->validatedEntry('"999999"'), 'unknown entity-tag');
     }
 
+    public function testHasEtagAnswersFromTheStoredEntry(): void
+    {
+        $this->ro->headers[Header::ETAG] = '"1"';
+        $this->storage->saveValue($this->ro, 60);
+
+        $this->assertTrue($this->storage->hasEtag($this->ro->headers[Header::ETAG]));
+        $this->assertFalse($this->storage->hasEtag('"999999"'));
+    }
+
     public function testValidatedEntrySplitsOnlyOnCommasOutsideQuotes(): void
     {
         $this->ro->headers[Header::ETAG] = '"foo,bar"';

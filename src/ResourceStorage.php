@@ -145,6 +145,15 @@ final class ResourceStorage implements ResourceStorageInterface
      * {@inheritDoc}
      */
     #[Override]
+    public function hasEtag(string $etag): bool
+    {
+        return $this->validatedEntry($etag) !== null;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    #[Override]
     public function invalidateTags(array $tags): bool
     {
         // A top-level call is a direct (non-AOP) one. Its manual_invalidate scope is open while the pool and
