@@ -1,28 +1,17 @@
 # BEAR.QueryRepository 1.21 アップグレードガイド
 
-このガイドは `1.20.x` から `1.21.x`（現在の `1.x`）へアップグレードする際の手順をまとめたものです。依存要件、必須の互換性対応、挙動変更の確認ポイント、および新機能の導入方法を順に確認できます。
+このガイドは `1.21` でアプリ開発者が最初に使う機能 — 環境変数ベースのストレージ選択、3 属性による宣言的依存（`#[Embed]`・`#[Link(rel: 'collection')]`・`#[DependsOn]`）、`AppSurrogateKeyModule` + `#[PurgeAll]` — から先にまとめ、挙動変更と低レイヤーの互換詳細は後半に置いています。
 
-## 1. 依存要件と Composer 更新
-
-| パッケージ / 拡張 | 必要バージョン | 理由 |
-|---|---|---|
-| PHP | `^8.2` | — |
-| `ext-zlib` | 必須 | Redis ストレージモジュールのデフォルト deflate 圧縮 |
-| `ray/di` | `^2.25` | ランタイム環境変数解決用の `EnvProvider` |
-| `bear/resource` | `^1.36` | ドーナツホールの `toUri()` フラグメント追跡 |
-| `bear/sunday` | `^1.10` | `ServerContextInterface` の継承 |
-| `ray/compiler` | `^1.17` | コンパイル済み DI 互換性（`<1.17` と conflict） |
-| `symfony/cache` | `^6.4.12 \|\| ^7.3 \|\| ^8.0` | Redis 遅延接続（`StoragePdoModule` 利用時は `^8.2` 必須） |
-
-### 正式リリース後（`1.21.0` タグ作成後）
+## 1. 依存の更新
 
 ```bash
 composer require bear/query-repository:^1.21 --with-all-dependencies
 ```
 
-### タグ作成前に `1.x` を先行検証する場合
+必要要件：PHP `^8.2`、`ext-zlib`、`ray/di ^2.25`、`bear/resource ^1.36`、`bear/sunday ^1.10`、`ray/compiler ^1.17`（コンパイル利用時）、`symfony/cache ^6.4.12 || ^7.3 || ^8.0`（`StoragePdoModule` 利用時は `^8.2`）。
 
-`composer.json` に VCS リポジトリと `1.x-dev` エイリアスを追加します：
+<details>
+<summary><code>1.21.0</code> タグ作成前に <code>1.x</code> を先行検証する場合</summary>
 
 ```json
 {
@@ -40,154 +29,158 @@ composer require bear/query-repository:^1.21 --with-all-dependencies
 }
 ```
 
-```bash
-composer update bear/query-repository --with-all-dependencies
-```
+エイリアスは `dev-1.x` ではなく `1.x-dev` を指定し、`composer update bear/query-repository --with-all-dependencies` を実行してください。
 
-> 注意：`1.x` ブランチのエイリアスは `dev-1.x` ではなく **`1.x-dev`** を使います。
+</details>
 
 ---
 
-## 2. 必須の互換性対応
+## 2. 環境変数で共有ストレージを選ぶ
 
-### 2.1 非推奨の ETag プール束縛を削除する
-
-ETag はリソースキャッシュ本体に保存されるようになり、独立した ETag プールは読み書きされなくなりました。
-
-- `StorageMemcachedEtagModule` のインストールを削除してください。
-- 独自の `#[EtagPool]` 束縛を削除してください（参照されません）。
-- `ResourceStorageInterface::saveEtag()` の呼び出しを削除してください（代替不要 — 保存済みエントリ自体が ETag を保持します）。
-- `ResourceStorageInterface::deleteEtag()` の呼び出しは、URI タグによる `invalidateTags()` に置き換えてください。
-
-### 2.2 カスタム `ResourceStorageInterface` 実装の更新
-
-`ResourceStorageInterface::saveDonut()` の戻り値型が `void` から `bool` に変わりました：
+`StorageRedisDsnModule` と `StorageMemcachedModule` は認証情報がコンパイル済み DI に埋め込まれるため非推奨になりました。`ProdModule` ではプロセス環境変数からランタイム解決するモジュールを install してください：
 
 ```php
-public function saveDonut(AbstractUri $uri, ResourceDonut $donut, int|null $ttl, array $headerKeys): bool
-```
-
-カスタム実装がある場合は、`hasEtag()` / `validatedEntry()` も保存済みエントリ自身から回答するようにしてください。
-
-### 2.3 非推奨ログ API からの移行（`SafeSemanticLogger`・`LogSinkInterface`・`Log\Session`）
-
-ログモジュールはプロセス単位のロガーに記録し、`BEAR\QueryRepository\Log\LogFlush` がシャットダウン時にフラッシュする方式に変わりました。以下は非推奨（`src-deprecated/Log/` へ移動し、DI 束縛なし）です：
-
-- `Log\LogSinkInterface`, `Log\SessionStoreInterface`, `Log\ConcurrentRuntimeInterface`
-- `Log\SafeSemanticLogger`, `Log\Session`, `Log\ProcessSession`, `Log\HostRuntime`, `Log\ShutdownFlush`
-
-対応方法：
-
-- **通常の PHP-FPM / CLI アプリ**：`DevQueryRepositoryLogModule` / `ProdQueryRepositoryLogModule` はそのまま動作し、シャットダウン時に自動で書き出されます。
-- **常駐ランタイム（Swoole / RoadRunner）**：`#[CacheLog]` 付きで独自の `SemanticLoggerInterface` を束縛し、Injector から `BEAR\QueryRepository\Log\LogFlush` を取得してリクエスト末尾で `$logFlush->flush($logger)` を呼んでください。
-- **テストで `#[CacheLog]` に `SafeSemanticLogger` を束縛していた箇所**：`new ProdQueryRepositoryLogModule('php://memory')`（または独自の `SemanticLoggerInterface` 実装）に置き換えてください（`RR_MODE` 設定時や Swoole コルーチン内では `ProdQueryRepositoryLogModule` が `NullSemanticLogger` を返すため、その環境では独自の `SemanticLoggerInterface` を束縛してください）。
-- **観測用ハーネスやスキル**（旧 `bear-observe` の `harness/check.php` 等）：`LogSinkInterface` と `#[EtagPool]` の検査・束縛を削除してください。
-
-### 2.4 名前空間・ディレクトリ整理への追従（`Interceptor\` / `Internal\`）
-
-Public API クラスおよびトップレベルの公開モジュールは `BEAR\QueryRepository\*` の FQCN を 100% 維持しています（トップレベルモジュールは `src/Module/` に配置されていますが名前空間は変わりません。CDN モジュールの `FastlyModule` / `AkamaiModule` は引き続き `src/Cdn/`・`BEAR\QueryRepository\Cdn` 名前空間です）。
-
-- **AOP インターセプタ**は `BEAR\QueryRepository\Interceptor\*` へ移動しました（`CacheInterceptor`, `CommandInterceptor`, `HttpCacheInterceptor`, `DonutCacheInterceptor`, `DonutCacheableResponseInterceptor`）。インターセプタの名前空間を検査するテストがある場合は `'BEAR\QueryRepository\Interceptor\\'` に更新してください。
-- **`@internal` クラス**は `BEAR\QueryRepository\Internal\*` へ移動しました。内部クラスを直接参照・`new` していた場合は、公開インターフェース（`QueryRepositoryInterface`, `DonutRepositoryInterface`, `ResourceStorageInterface`, `UriTagInterface`, `EtagSetterInterface` 等）を Injector から取得してください。
-- `MatchQueryInterface` は `@deprecated` になりました（`src-deprecated/` へ移動、1.x では BC 維持）。
-
-### 2.5 公開クラスの直接 `new` をやめる
-
-`HttpCache` / `CliHttpCache` は `ConditionalRequest` を受け取り、`UriTag` / `EtagSetter` も依存を引数に要求します。直接 `new` せず、Ray.Di の Injector から取得してください。
-
----
-
-## 3. デプロイ前に確認すべき挙動変更
-
-1. **`ProdQueryRepositoryModule` 配下の Memcached**
-   - `StorageMemcachedModule` が `ProdQueryRepositoryModule` のローカルキャッシュを上書きして正しく Memcached を使うようになりました（以前は prod コンテキストで APCu / ファイルへフォールバックしていた場合があります）。
-   - **バイナリプロトコル**で通信し、`CacheVersionModule` ごとにバージョン分離されます（バージョン文字列に `{}()/\@:` は使えません）。
-   - デプロイ前に各サーバからの Memcached 到達性・バイナリプロトコル対応・メモリ容量を確認してください。
-2. **`StorageRedisDsnModule` / `StorageRedisEnvModule` の Redis 挙動**
-   - 初回利用時の**遅延接続**になりました（DI コンパイル時に Redis 不要、障害時は起動失敗ではなく `pool_error` を記録）。即時接続に戻すには `['lazy' => false]` を渡します。
-   - デフォルトで **deflate 圧縮**されます（`ext-zlib` 必須）。無効化するには `$marshallingOptions` に `['enabled' => false]` を渡します。
-   - タグを含め全キーに有限 TTL が付きます（`maxmemory-policy` は `volatile-lru` または `allkeys-lru` 推奨、`prune()` 不要）。
-3. **書き込みメソッドのインターセプトと自動パージ**
-   - 対象は HTTP 書き込みハンドラ（`onPost` / `onPut` / `onPatch` / `onDelete`、大文字小文字不問）のみです。`onPostProcess()` などの非書き込みメソッドに付けた `#[Purge]` / `#[Refresh]` / `#[RefreshCache]` は効かなくなるため、書き込みハンドラへ移してください。
-   - キャッシュ属性のないリソースへの書き込みでも自身の URI キーが自動パージされ、戻り値は `ResourceObject` である必要があります（それ以外は `ReturnValueIsNotResourceObjectException`）。必須の `onGet()` 引数がクエリにない場合は自身のパージをスキップし、`purge_skipped` を記録します。
-4. **`#[NoHttpCache]` の全ステータス適用**
-   - 200 だけでなくリダイレクトや 404 を含む全ステータスに `Cache-Control: private, no-store, no-cache, must-revalidate` が付与されます。
-5. **ドーナツキャッシュと `#[DependsOn]`**
-   - テンプレート描画中に呼んだ `CacheDependencyInterface::depends()` はドーナツテンプレートにタグ付けされなくなりました。依存はページ `body` のトップレベルに埋め込んでください。
-   - JSON / HAL レンダラ配下の `#[CacheableResponse]` / `#[DonutCache]` は `body` をシリアライズ保存するため、クロージャ等のシリアライズ不能オブジェクトを `body` に含めないでください。
-   - `1.20.0` で追加された行クラス上の `#[DependsOn]` は読まれなくなりました。一覧リソースの `onGet()` へ移し、行配列を保持するトップレベル `body` キーを `key: ...` で指定してください（そのまま残すと行更新時に一覧が古いままになります）。
-   - `onGet()` の `#[DependsOn]` は戻り値 `body` のキーを優先参照し、配列展開変数（`{?id*}`）に対応しました。
-6. **セマンティックログスキーマ変更**
-   - `command` エントリから `source` が削除され、`method` と `annotations` のみになりました。
-   - `save_etag` エントリと `invalidate.etagPool` が削除されました。
-
----
-
-## 4. 新機能（1.21）の導入（任意）
-
-### 4.1 環境変数ベースのストレージモジュール（非推奨モジュールの後継）
-
-`StorageRedisDsnModule` と `StorageMemcachedModule` は認証情報がコンパイル済み DI に埋め込まれるため `@deprecated` になりました。プロセス環境変数からランタイム解決する新モジュールへの移行を推奨します（`Ray\Di\EnvProvider` は `$_ENV` ではなく `getenv()` で読むため、プロセス環境変数または `putenv()` で設定してください）：
-
-```php
-// Redis: 実行時に getenv('REDIS_DSN') を読み込む（Ray\Di\EnvProvider）
+// Redis: 実行時に getenv('REDIS_DSN') を遅延接続で読む
 $this->install(new StorageRedisEnvModule('REDIS_DSN'));
 
-// Memcached: 実行時に getenv('MEMCACHED_SERVERS') を読み込む（例: "host1:11211,host2:11211"）
+// Memcached: 実行時に getenv('MEMCACHED_SERVERS') を読む（例: "host1:11211,host2:11211"）
 $this->install(new StorageMemcachedEnvModule('MEMCACHED_SERVERS'));
 
 // PDO（symfony/cache ^8.2 必須）: 単一 SELECT 読み取り・物理タグ削除
-// DSN・認証情報は getenv() で取得。孤立した cache_tags 行を回収するため定期的に prune() を実行してください。
 $this->install(new StoragePdoModule('CACHE_PDO_DSN', 'CACHE_PDO_USER', 'CACHE_PDO_PASS'));
 ```
 
-運用上の注意点：
+押さえておく点：
 
-- **`StoragePdoModule` の `$usernameEnv` / `$passwordEnv`**：`null` 以外の環境変数名を渡すと、実行時にその変数が必須になります（未設定だとコンパイル時ではなく実行時に `EnvNotFound`）。SQLite やパスワード不要構成では `null` を渡してください。
-- **コンパイル済み DI でのドライバ選択と値変更**：DSN やパスワードの**値**は生成スクリプトに埋め込まれず実行時に差し替え可能ですが、`ProdModule` 内で `getenv()` を見て `StoragePdoModule` と `StorageRedisEnvModule` を分岐している場合、どのモジュールを使うかは**コンパイル時**に固定されます。ドライバを切り替える際は `var/tmp/` を削除して再コンパイルしてください。
-- **到達不能時の挙動差と PDO DDL**：`PdoTagAwareAdapter` は初回アクセス時に `cache_items` / `cache_tags` テーブルを遅延作成する（権限付与または事前作成が必要）ほか、定期的な `prune()` 実行が必要です。到達不能時、PDO は GET を縮退（`cache_error` + `E_USER_WARNING`）しつつ直接書き込み・`invalidateTags()` で `CacheStoreException` を投げますが、Redis は `invalidateTags()` でも例外を投げず `pool_error` を記録して `false` を返します。
+- **プロセス環境変数（`getenv()`）を使う**：`Ray\Di\EnvProvider` は `$_ENV` ではなく `getenv()` で読むため、サーバ環境変数または `putenv()` で設定してください。
+- **`StoragePdoModule` の `$usernameEnv` / `$passwordEnv`**：`null` 以外の環境変数名を渡すと実行時に必須になります（未設定だとコンパイル時ではなく実行時に `EnvNotFound`）。SQLite やパスワード不要構成では `null` を渡してください。
+- **ドライバ選択と資格情報の値**：DSN・パスワードの**値**は生成スクリプトに埋め込まれず実行時に差し替えられます。一方、`ProdModule` 内で `getenv()` を見て `StoragePdoModule` と `StorageRedisEnvModule` を分岐している場合、どのドライバを使うかはコンパイル時に決まるため、ドライバ切替時は再コンパイルしてください。
+- **PDO テーブルと `prune()`**：`PdoTagAwareAdapter` は初回アクセス時に `cache_items` / `cache_tags` テーブルを遅延作成する（権限付与または事前作成が必要）ほか、期限切れ行と孤立タグ行を回収するため定期的に `prune()` を実行してください。
 
-### 4.2 アプリ全体の一括無効化（`AppSurrogateKeyModule` + `#[PurgeAll]`）
+---
 
-サイト全体の設定変更などでアプリ全体のキャッシュを一括パージしたい場合に使います：
+## 3. 3 つの属性でキャッシュ依存を宣言する
+
+### 3.1 `#[Embed]` — 子から親への依存伝播
+
+キャッシュされた親リソースの構築中に実行された `#[Embed]` の子は、キャッシュ属性の有無にかかわらず自身の URI タグ・グループタグを親へ伝播します。子をパージすると親も無効化されます：
 
 ```php
-// AppModule / ProdModule（QueryRepositoryModule の前後どちらに install しても可）
+#[Cacheable(expirySecond: 30)]
+class Product extends ResourceObject
+{
+    #[Embed(rel: 'stock', src: 'app://self/product/stock{?productCode}')]
+    public function onGet(string $productCode): static
+    {
+        // app://self/product/stock?productCode=... をパージすると、この Product も落ちる
+        return $this;
+    }
+}
+```
+
+### 3.2 `#[Link(rel: 'collection', href: ...)]` — 行の書き込みで一覧を自動パージ
+
+リソースの `onGet()` に `#[Link(rel: 'collection', href: ...)]` を付けると、そのリソースの書き込み（`onPut` / `onPost` / `onPatch` / `onDelete`）時に一覧 URI とクエリバリエーションが自動パージされます（各書き込みメソッドに `#[Purge]` を書く必要はありません）：
+
+```php
+class AdminProduct extends ResourceObject
+{
+    #[Link(rel: 'collection', href: 'app://self/products')]
+    public function onGet(string $productCode): static
+    {
+        return $this;
+    }
+
+    public function onPut(string $productCode, string $productName): static
+    {
+        // app://self/products（デフォルト引数違いのバリエーション含む）を自動パージ
+        return $this;
+    }
+}
+```
+
+- パスのみの `href`（例：`'/articles'`）にはコンテキストスキーム（`#[ContextScheme]`）が補完されます。
+- `#[Link(rel: 'collection', ...)]` は HAL の `_links` にも出力されます。リンク監査・ALPS 検証を回しているプロジェクトでは `rel="collection"` を許可対象として扱ってください。
+
+### 3.3 `#[DependsOn(uri: ..., key: ...)]` — 一覧から各行への依存宣言
+
+一覧リソースの `onGet()` で、行配列を持つトップレベル `$this->body` キーを `key` に指定します。各行から展開された URI タグが一覧キャッシュに付与され、1 行をパージするとその行を含む一覧だけが落ちます：
+
+```php
+#[Cacheable(expiry: 'short')]
+class Products extends ResourceObject
+{
+    #[DependsOn(uri: 'app://self/product?productCode={productCode}', key: 'products')]
+    public function onGet(string|null $nameKeyword = null, int $limit = 500): static
+    {
+        $this->body = ['products' => $rows]; // 各行が ['productCode' => ...] を持つ
+
+        return $this;
+    }
+}
+```
+
+- **`1.20.0` の行クラス `#[DependsOn]` からの移行**：行クラス上に書いた `#[DependsOn]` は読まれなくなりました。一覧の `onGet()` へ移し `key: ...` を指定してください（そのまま残すと行更新時に一覧が古いままになります）。
+- `#[DependsOn]` は `onGet()` メソッド属性です。戻り値 `$this->body` を優先して展開し、無い変数だけ `onGet()` 引数へフォールバックします。配列展開変数（`{?id*}` / `?id={ids*}`）にも対応しています。
+
+---
+
+## 4. アプリ全体の一括無効化（`AppSurrogateKeyModule` + `#[PurgeAll]`）
+
+サイト基本情報・レイアウト・CSS/JS・税率・管理画面キャッシュクリアなど、全体に影響する書き込みを宣言的に一括パージします：
+
+```php
+// AppModule または ProdModule（QueryRepositoryModule の前後どちらに install しても可）
 $this->install(new AppSurrogateKeyModule('my-app'));
 ```
 
 ```php
 use BEAR\RepositoryModule\Annotation\PurgeAll;
 
-#[PurgeAll]
-public function onPut(string $siteName): static
+class BaseInfo extends ResourceObject
 {
-    // ...
+    #[PurgeAll]
+    public function onPut(string $siteName): static
+    {
+        return $this;
+    }
 }
 ```
 
-- `AppSurrogateKeyModule` 未インストール時は書き込み実行前に `AppSurrogateKeyNotBound` を投げます。
+- `AppSurrogateKeyModule` 未インストール時は、書き込み実行前に `AppSurrogateKeyNotBound` を投げます。
 - サーバ側キャッシュは自動無効化されますが、CDN パージには `PurgerInterface` の束縛（`FastlyModule` 等）が必要です（デフォルトの `NullPurger` は CDN パージをスキップします）。
-
-### 4.3 コレクション・行リストの宣言的依存
-
-```php
-// 行リソース：書き込み時にコレクション URI を自動パージ
-#[Link(rel: 'collection', href: 'app://self/articles')]
-public function onGet(int $id): static
-
-// 一覧リソース：$this->body['articles'] の各行から依存 URI を展開
-#[DependsOn(uri: 'app://self/article?id={id}', key: 'articles')]
-public function onGet(): static
-```
-
-- 補足：`#[Link(rel: 'collection', ...)]` は HAL の `_links` にも出力されます。リンク監査・ALPS 検証を回しているプロジェクトでは `rel="collection"` を許可対象として扱ってください。
+- `#[Cacheable]` / `#[CacheableResponse]` / `#[NoHttpCache]` / `#[Purge]` / `#[PurgeAll]` / `#[DependsOn]` を付けるリソースクラスは、Ray.Aop が織れるよう **`final` を付けないでください**。
+- ユーザー別・認証済み・CSRF トークンを含むリソースには絶対に `#[Cacheable]` / `#[CacheableResponse]` を付けず、`#[NoHttpCache]` を付けてください。
 
 ---
 
-## 5. 適用後の確認チェックリスト
+## 5. デプロイ前に確認すべき挙動変更
 
-1. コンパイル済み DI / AOP キャッシュを削除（`rm -rf var/tmp/*`）。
-2. 静的解析（`composer sa` / Psalm / PHPStan）を実行し、非推奨参照や `Internal\` / `Interceptor\` 参照がないか確認。
-3. テストスイート全体（`prod` コンパイルコンテキスト含む）を実行。
-4. `DevQueryRepositoryLogModule` 有効コンテキストで同一 GET を 2 回実行し、`cache_miss` → `cache_hit` がログファイルに書き出されることを確認。
+1. **`ProdQueryRepositoryModule` 配下の Memcached**：`StorageMemcachedModule` がローカルキャッシュ（APCu/ファイル）を上書きして正しく Memcached を使うようになり、**バイナリプロトコル**で通信します。`CacheVersionModule` のバージョン分離も有効になりました（`{}()/\@:` は不可）。到達性・バイナリプロトコル対応・メモリ容量を確認してください。
+2. **Redis（`StorageRedisDsnModule` / `StorageRedisEnvModule`）**：初回利用時の遅延接続（コンパイル時 Redis 不要、即時接続に戻すには `['lazy' => false]`）、デフォルト deflate 圧縮（無効化は `['enabled' => false]`）、全キーへの有限 TTL 付与（`maxmemory-policy volatile-lru` または `allkeys-lru` 推奨）に変わりました。
+3. **到達不能時の挙動差**：PDO は GET を縮退（`cache_error` + `E_USER_WARNING`）しつつ直接書き込み・`invalidateTags()` で `CacheStoreException` を投げますが、Redis は `invalidateTags()` でも例外を投げず `pool_error` を記録して `false` を返します。
+4. **書き込みメソッド限定と自動パージ**：`#[Purge]` / `#[Refresh]` / `#[RefreshCache]` は HTTP 書き込みハンドラ（`onPost` / `onPut` / `onPatch` / `onDelete`、大文字小文字不問）でのみ動作します（`onPostProcess()` 等は無視）。非キャッシュリソースへの書き込みも自身の URI キーを自動パージし、`ResourceObject` を返す必要があります（必須 `onGet()` 引数が欠けている場合は `purge_skipped` を記録）。
+5. **`#[NoHttpCache]` の全ステータス適用**：200 だけでなくリダイレクトや 404 を含む全ステータスに `Cache-Control: private, no-store, no-cache, must-revalidate` が付きます（応答構築前に例外を投げた場合はエラーハンドラ側で制御されます）。
+6. **ドーナツと JSON/HAL ページ**：テンプレート描画中の `CacheDependencyInterface::depends()` はドーナツテンプレートにタグ付けされなくなりました（依存は `body` トップレベルに埋め込んでください）。JSON/HAL 配下の `#[CacheableResponse]` / `#[DonutCache]` は `body` をシリアライズ保存するため、シリアライズ不能オブジェクトを含めないでください。
+7. **セマンティックログスキーマ**：`command` から `source` が削除（`method` と `annotations` のみ）、`save_etag` と `invalidate.etagPool` が削除されました。
+
+---
+
+## 6. 詳細な内部互換情報（該当する場合のみ）
+
+通常のアプリコードではほぼ触れない項目です。独自ストレージ・独自ログ・リフレクションテストがある場合のみ確認してください。
+
+<details>
+<summary>ETag プール削除・独自 <code>ResourceStorageInterface</code>・旧ログ API・内部名前空間</summary>
+
+- **非推奨 ETag プール**：ETag はキャッシュ本体に保持されるようになりました。`StorageMemcachedEtagModule`、独自の `#[EtagPool]` 束縛、`ResourceStorageInterface::saveEtag()` 呼び出しを削除してください（代替不要）。`deleteEtag()` は URI タグでの `invalidateTags()` に置き換えてください。
+- **独自 `ResourceStorageInterface` 実装**：`saveDonut()` は `bool` を返す必要があります（旧 `void`）。`hasEtag()` / `validatedEntry()` も保存済みエントリ自身から回答してください。
+- **非推奨ログ API（`SafeSemanticLogger` / `LogSinkInterface` / `Log\Session`）**：プロセス単位のロガーに記録し `BEAR\QueryRepository\Log\LogFlush` で書き出す方式に変わりました。
+  - PHP-FPM / CLI：`DevQueryRepositoryLogModule` / `ProdQueryRepositoryLogModule` はそのままシャットダウン時に書き出されます。
+  - Swoole / RoadRunner：`#[CacheLog]` 付きで独自の `SemanticLoggerInterface` を束縛し、Injector から `LogFlush` を取ってリクエスト末尾で `$logFlush->flush($logger)` を呼んでください。
+  - テストで `SafeSemanticLogger` を使っていた箇所：`new ProdQueryRepositoryLogModule('php://memory')`（または独自の `SemanticLoggerInterface`）に置き換えてください（`RR_MODE` 設定時や Swoole コルーチン内では `ProdQueryRepositoryLogModule` が `NullSemanticLogger` を返すため独自ロガーを束縛）。
+  - `LogSinkInterface` / `#[EtagPool]` を検査する旧観測ハーネス：`LogFlush` 検査へ変更し `EtagPool` を削除してください。
+- **名前空間・ディレクトリ整理**：Public API とトップレベルモジュールは `BEAR\QueryRepository\*` の FQCN を 100% 維持しています（トップレベルモジュールは `src/Module/` 配置、CDN モジュールの `FastlyModule` / `AkamaiModule` は引き続き `BEAR\QueryRepository\Cdn`）。AOP インターセプタは `BEAR\QueryRepository\Interceptor\*`（リフレクションテスト等は `'BEAR\QueryRepository\Interceptor\\'` へ更新）、`@internal` クラスは `BEAR\QueryRepository\Internal\*` へ移動し、`MatchQueryInterface` は `src-deprecated/` で非推奨化されました（1.x BC 維持）。
+- **直接 `new` の回避**：`HttpCache` / `CliHttpCache` / `UriTag` / `EtagSetter` は直接 `new` せず Injector から取得してください。
+
+</details>
