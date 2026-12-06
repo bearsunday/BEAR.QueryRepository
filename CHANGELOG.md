@@ -58,7 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `DonutRepositoryInterface::purge()`: call `QueryRepositoryInterface::purge()`.
 - `DependencySkippedContext::NO_ETAG_OR_SURROGATE_KEY` and the `dependency_skipped` schema value `no_etag_or_surrogate_key`, which nothing emits.
 - `#[DependsOn]` on a row class, added in 1.20.0: declare it on `onGet()` with `key` naming the top-level body key that holds the rows; rows nested deeper are not read. A declaration left on a class is not read; PHPStan and Psalm report it.
-- `UnsupportedLogStream`: `ProdQueryRepositoryLogModule` opens the stream it is given, so a target other than a path or `php://stdout`/`php://stderr`/`php://output` is no longer refused.
+- `UnsupportedLogStream`: `ProdQueryRepositoryLogModule` opens the stream it is given, so a target other than a path or `php://stdout`/`php://stderr`/`php://output` is no longer refused. Only a plain path gets its directory created and its file restricted to 0600.
 - `SurrogateKeys`, which only the donut write used; nothing replaces it outside the package.
 - `CommandInterface` and the `#[Commands]` binding of the commands a write runs, with `CommandsProvider`: a write runs the package's own purge and refresh. Move a command of your own into the write method or an interceptor of your own.
 - The `BaseUriTagInterface` binding: the group tag of an entry is always the one a purge of its bare URI reaches.
