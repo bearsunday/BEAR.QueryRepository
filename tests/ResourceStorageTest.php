@@ -25,6 +25,7 @@ use PHPUnit\Framework\TestCase;
 use Ray\Di\AbstractModule;
 use Ray\Di\Injector;
 use Ray\Di\InjectorInterface;
+use ReflectionClass;
 use RuntimeException;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
@@ -420,6 +421,22 @@ class ResourceStorageTest extends TestCase
         $this->assertSame([], self::rootPointTypes($tree), 'the pool error is inside the scope that names the tags');
         $this->assertStringContainsString('"_user_"', (string) self::contextJsonOf($tree, 'manual_invalidate'));
         $this->assertStringContainsString('"result":"failed"', (string) self::closeContextJsonOf($tree, 'manual_invalidate_result'));
+    }
+
+    public function testUnserializeRestoresPreChangePayloadWithLoggerKey(): void
+    {
+        $logger = new RecordingSemanticLogger();
+        $storage = self::getResourceStorageInstance($logger);
+        $data = $storage->__serialize();
+        unset($data['log']);
+        $data['logger'] = $logger;
+
+        $restored = (new ReflectionClass(ResourceStorage::class))->newInstanceWithoutConstructor();
+        $restored->__unserialize($data);
+
+        $this->assertTrue($restored->saveValue($this->ro, 10));
+        $this->assertCount(1, $logger->events);
+        $this->assertInstanceOf(SaveValueContext::class, $logger->events[0]);
     }
 
     private function dependencies(AbstractUri $uri): Dependencies

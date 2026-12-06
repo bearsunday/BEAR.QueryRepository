@@ -15,6 +15,8 @@ use BEAR\QueryRepository\Log\Context\SaveViewContext;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\ResourceObject;
+use Koriym\SemanticLogger\NullSemanticLogger;
+use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use Ray\Di\Di\Set;
 use Ray\Di\ProviderInterface;
@@ -36,7 +38,8 @@ use function trim;
 
 /**
  * @psalm-type Props = array{
- *     log: CacheLogScope,
+ *     log?: CacheLogScope,
+ *     logger?: SemanticLoggerInterface,
  *     purger:PurgerInterface,
  *     roProvider:ProviderInterface<TagAwareAdapterInterface>,
  *     identityFactory: CacheIdentityFactory,
@@ -368,6 +371,7 @@ final class ResourceStorage implements ResourceStorageInterface
         }
     }
 
+    /** @return Props */
     public function __serialize(): array
     {
         return [
@@ -388,7 +392,7 @@ final class ResourceStorage implements ResourceStorageInterface
      */
     public function __unserialize(array $data): void
     {
-        $this->log = $data['log'];
+        $this->log = $data['log'] ?? new CacheLogScope($data['logger'] ?? new NullSemanticLogger());
         $this->purger = $data['purger'];
         $this->identityFactory = $data['identityFactory'];
         $this->cacheTags = $data['cacheTags'];
