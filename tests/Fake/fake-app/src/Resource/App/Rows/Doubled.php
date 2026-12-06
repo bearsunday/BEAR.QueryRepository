@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace FakeVendor\HelloWorld\Resource\App\Rows;
 
-use BEAR\QueryRepository\CacheIdentityFactory;
-use BEAR\QueryRepository\GlobalServerContext;
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
+use BEAR\QueryRepository\Internal\GlobalServerContext;
 use BEAR\QueryRepository\Header;
 use BEAR\QueryRepository\UriTag;
 use BEAR\RepositoryModule\Annotation\Cacheable;

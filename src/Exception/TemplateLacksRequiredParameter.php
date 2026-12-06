@@ -7,11 +7,7 @@ namespace BEAR\QueryRepository\Exception;
 use function implode;
 use function sprintf;
 
-/**
- * Thrown before a write when its #[Purge]/#[Refresh] template lacks a required onGet() parameter of the resource it names
- *
- * Add the parameter to the template; its snake_case name also counts.
- */
+/** Thrown before a write when its #[Purge]/#[Refresh] template lacks a required onGet() parameter of the resource it names */
 final class TemplateLacksRequiredParameter extends LogicException
 {
     /** @param list<string> $missing */

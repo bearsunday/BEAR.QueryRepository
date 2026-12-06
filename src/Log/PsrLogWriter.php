@@ -10,17 +10,9 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 
 /**
- * Hands a kept session to the application's PSR-3 logger
+ * Hands a kept session to the application's PSR-3 logger, with the tree under `log` in the context.
  *
- * The adapter exists so a session can reach monolog, syslog or whatever the host already runs,
- * while the tree stays the payload rather than the message: PSR-3 carries strings, and a tree
- * flattened by a LineFormatter is a log that lies. It is passed under `log` in the context, so
- * a JSON formatter preserves it verbatim - a host whose formatter would drop context should
- * write with LogFileWriter or LogStreamWriter instead.
- *
- * Severity is configuration, not derivation. Whether this session was worth keeping was already
- * decided by the retention policy, on content; re-deciding it here as a level would give the
- * handler a second, invisible filter that can drop what the policy chose to keep.
+ * Severity is configuration: retention was already decided by the retention policy.
  */
 final class PsrLogWriter implements LogWriterInterface
 {

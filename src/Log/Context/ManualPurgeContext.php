@@ -6,12 +6,7 @@ namespace BEAR\QueryRepository\Log\Context;
 
 use Koriym\SemanticLogger\AbstractContext;
 
-/**
- * Open: an application-initiated (manual) purge of a URI.
- *
- * Emitted only when the purge is top-level (not nested inside a request GET or a
- * write command), so a deliberate cache bust stands out from automatic invalidation.
- */
+/** Open: a manual purge of a URI, emitted only when the purge is top-level */
 final class ManualPurgeContext extends AbstractContext
 {
     public const string TYPE = 'manual_purge';

@@ -17,13 +17,8 @@ use function fwrite;
 use function is_dir;
 use function json_encode;
 use function mkdir;
-use function preg_match;
 use function str_contains;
-use function stripos;
-use function strlen;
-use function substr;
 
-use const DIRECTORY_SEPARATOR;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 use const LOCK_EX;
@@ -33,20 +28,11 @@ use const PHP_EOL;
 /**
  * One line of JSON per session, appended to a stream or a file
  *
- * The shape a log collector expects: `php://stdout` in a container, a path when the host ships
- * files. Writes take an exclusive lock: a session line is longer than an atomic pipe write, so
- * concurrent workers would interleave halves of it. A wrapper that refuses the lock is written
- * anyway rather than dropped.
- *
- * A file target, a path or a `file://` URL, is created 0600 in a 0700 directory; a stream target
- * inherits whatever the host points it at.
+ * Writes take an exclusive lock; a wrapper that refuses it is written anyway.
+ * A path is created 0600 in a 0700 directory; a `scheme://` target is opened as given.
  */
 final class LogStreamWriter implements LogWriterInterface
 {
-    private const string FILE_SCHEME = 'file://';
-    private const string LOCALHOST = 'localhost';
-    private const string WINDOWS_DRIVE_PATH = '#\\A/[A-Za-z]:/#';
-
     public function __construct(private string $stream = 'php://stdout')
     {
     }
@@ -77,29 +63,18 @@ final class LogStreamWriter implements LogWriterInterface
         $this->restrict();
     }
 
-    /** @return string|null the path of a file target; null for a stream */
-    private function path(): string|null
+    private function isFile(): bool
     {
-        if (stripos($this->stream, self::FILE_SCHEME) === 0) {
-            $path = substr($this->stream, strlen(self::FILE_SCHEME));
-
-            // fopen() opens file://localhost/x as /x, and on Windows file:///C:/x as C:/x
-            $path = stripos($path, self::LOCALHOST . '/') === 0 ? substr($path, strlen(self::LOCALHOST)) : $path;
-
-            return DIRECTORY_SEPARATOR === '\\' && preg_match(self::WINDOWS_DRIVE_PATH, $path) === 1 ? substr($path, 1) : $path;
-        }
-
-        return str_contains($this->stream, '://') ? null : $this->stream;
+        return ! str_contains($this->stream, '://');
     }
 
     private function prepareDir(): bool
     {
-        $path = $this->path();
-        if ($path === null) {
+        if (! $this->isFile()) {
             return true;
         }
 
-        $dir = dirname($path);
+        $dir = dirname($this->stream);
         if (is_dir($dir) || @mkdir($dir, 0700, true) || is_dir($dir)) {
             return true;
         }
@@ -111,11 +86,8 @@ final class LogStreamWriter implements LogWriterInterface
 
     private function restrict(): void
     {
-        $path = $this->path();
-        if ($path === null) {
-            return;
+        if ($this->isFile()) {
+            @chmod($this->stream, 0600);
         }
-
-        @chmod($path, 0600);
     }
 }

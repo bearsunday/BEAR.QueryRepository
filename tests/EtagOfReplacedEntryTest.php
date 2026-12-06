@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\CacheFailure;
+use BEAR\QueryRepository\Internal\CacheLogScope;
+use BEAR\QueryRepository\Internal\ConditionalRequest;
+use BEAR\QueryRepository\Internal\ResourceStorage;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\Uri;
 use BEAR\Sunday\Provide\Transfer\ConditionalResponse;
@@ -106,7 +110,7 @@ class EtagOfReplacedEntryTest extends TestCase
 
     private function assertNotModified(ResourceStorage $storage, AbstractUri $uri, string $ifNoneMatch, bool $expected): void
     {
-        $httpCache = new HttpCache(new ConditionalRequest($storage, new NullSemanticLogger(), new CacheFailure(new NullSemanticLogger()), new ConditionalResponse()));
+        $httpCache = new HttpCache(new ConditionalRequest($storage, new CacheLogScope(new NullSemanticLogger()), new CacheFailure(new NullSemanticLogger()), new ConditionalResponse()));
         $server = [Header::HTTP_IF_NONE_MATCH => $ifNoneMatch];
         $this->assertSame($expected, $httpCache->isNotModifiedFor($uri, $server), 'isNotModifiedFor ' . $ifNoneMatch);
         $this->assertSame($expected, $httpCache->isNotModified($server), 'isNotModified ' . $ifNoneMatch);

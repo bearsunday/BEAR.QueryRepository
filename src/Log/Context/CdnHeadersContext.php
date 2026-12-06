@@ -12,21 +12,8 @@ use stdClass;
 /**
  * Event: the CDN-facing headers a donut write or refresh put on the response.
  *
- * Read back from the response after the headers are final, so the log carries the
- * effect, not the request: the bound setter's default when the caller asked for no
- * sMaxAge, the resource's own value when it set one, and nothing when nothing gives
- * the CDN a lifetime - which is how an un-cacheable donut page is meant to stay off
- * the CDN, and how a response DeclaredCacheControl::storability() refuses (its own code set
- * private/no-store) is too: every CDN-facing header is stripped, so this records none.
- * What the CDN then does is outside this record.
- *
- * `headers` holds the literal name => value pairs of every CDN-facing header this
- * package's setters manage that is present on the response (CDN-Cache-Control,
- * Surrogate-Control, Akamai-Cache-Control, Surrogate-Key, Edge-Cache-Tag), so the
- * flavor differences stay visible - Akamai, for one, renames Surrogate-Key to
- * Edge-Cache-Tag. `surrogateKeys` is the split, merged key list from every key header
- * present, the list a purge's tags must reach to drop this response at the edge.
- * A state-served hit replays the stored headers unchanged and emits no new event.
+ * `headers` holds the literal name => value pairs of every CDN-facing header present; `surrogateKeys`
+ * is the merged key list from every key header.
  */
 final class CdnHeadersContext extends AbstractContext implements JsonSerializable
 {
@@ -45,8 +32,7 @@ final class CdnHeadersContext extends AbstractContext implements JsonSerializabl
     }
 
     /**
-     * An empty `headers` map is a PHP array indistinguishable from an empty list, which
-     * json_encode() renders `[]` - the schema requires an object (`{}`) even then.
+     * An empty `headers` map must serialize as `{}`, not `[]`.
      *
      * @return array<string, mixed>
      */

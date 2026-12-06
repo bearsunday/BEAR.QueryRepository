@@ -36,7 +36,7 @@ final class CacheLoggerProvider implements ProviderInterface
     public function get(): SemanticLoggerInterface
     {
         $coroutine = self::SWOOLE_COROUTINE;
-        // Shutdown ends a worker there, not a request: nothing would drain a session per request
+        // Shutdown ends a worker there, not a request
         if (getenv('RR_MODE', true) !== false || (class_exists($coroutine, false) && $coroutine::getCid() > 0)) {
             error_log('QueryRepository log: recording is off on RoadRunner and in a Swoole coroutine, where shutdown is not the end of a request. To record, bind SemanticLoggerInterface with #[CacheLog] and call LogFlush::flush() at the end of each request.');
 

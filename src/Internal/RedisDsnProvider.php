@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace BEAR\QueryRepository\Internal;
+
+use BEAR\RepositoryModule\Annotation\RedisDsn;
+use BEAR\RepositoryModule\Annotation\RedisDsnOptions;
+use Override;
+use Predis\ClientInterface;
+use Ray\Di\ProviderInterface;
+use Redis;
+use RedisArray;
+use RedisCluster;
+use Relay\Cluster as RelayCluster;
+use Relay\Relay;
+use Symfony\Component\Cache\Adapter\RedisAdapter;
+
+/**
+ * @implements ProviderInterface<Redis|RedisArray|RedisCluster|ClientInterface|Relay|RelayCluster>
+ * @internal
+ */
+final readonly class RedisDsnProvider implements ProviderInterface
+{
+    /**
+     * @param string                                                   $dsn     Redis DSN
+     * @param array<string, bool|int|string|array<string, mixed>|null> $options Redis DSN Options
+     */
+    public function __construct(
+        #[RedisDsn]
+        private string $dsn,
+        #[RedisDsnOptions]
+        private array $options,
+    ) {
+    }
+
+    #[Override]
+    public function get(): Redis|RedisArray|RedisCluster|ClientInterface|Relay|RelayCluster
+    {
+        // Lazy: the pool is built at boot, where a compile has no store to reach
+        /** @var Redis|RedisArray|RedisCluster|ClientInterface|Relay|RelayCluster $connection */
+        $connection = RedisAdapter::createConnection($this->dsn, $this->options + ['lazy' => true]);
+
+        return $connection;
+    }
+}

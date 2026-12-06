@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\CacheDependencyCollector;
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
+use BEAR\QueryRepository\Internal\Dependencies;
+use BEAR\QueryRepository\Internal\EmbeddedRequests;
+use BEAR\QueryRepository\Internal\GlobalServerContext;
+use BEAR\QueryRepository\Internal\TagSet;
 use BEAR\Resource\AbstractRequest;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\InvokerInterface;

@@ -5,6 +5,17 @@ declare(strict_types=1);
 namespace BEAR\QueryRepository;
 
 use BEAR\QueryRepository\Exception\CacheStoreException;
+use BEAR\QueryRepository\Internal\CacheDependencyCollector;
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
+use BEAR\QueryRepository\Internal\CacheLogScope;
+use BEAR\QueryRepository\Internal\CacheTags;
+use BEAR\QueryRepository\Internal\Dependencies;
+use BEAR\QueryRepository\Internal\DonutRenderer;
+use BEAR\QueryRepository\Internal\EntityTags;
+use BEAR\QueryRepository\Internal\GlobalServerContext;
+use BEAR\QueryRepository\Internal\ResourceBodyEvaluator;
+use BEAR\QueryRepository\Internal\ResourceStorage;
+use BEAR\QueryRepository\Internal\TagSet;
 use BEAR\QueryRepository\Log\Context\InvalidateContext;
 use BEAR\QueryRepository\Log\Context\SaveDonutContext;
 use BEAR\QueryRepository\Log\Context\SaveDonutViewContext;
@@ -25,6 +36,7 @@ use PHPUnit\Framework\TestCase;
 use Ray\Di\AbstractModule;
 use Ray\Di\Injector;
 use Ray\Di\InjectorInterface;
+use ReflectionClass;
 use RuntimeException;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
@@ -98,7 +110,7 @@ class ResourceStorageTest extends TestCase
         // write throws - which the interceptor turns into a warning, so the cache silently never
         // fills while the responses stay correct.
         $serializable = new ResourceStorage(
-            new NullSemanticLogger(),
+            new CacheLogScope(new NullSemanticLogger()),
             new NullPurger(),
             $this->injector->getInstance(CacheIdentityFactory::class),
             new FakeArrayPoolProvider(),
@@ -420,6 +432,22 @@ class ResourceStorageTest extends TestCase
         $this->assertSame([], self::rootPointTypes($tree), 'the pool error is inside the scope that names the tags');
         $this->assertStringContainsString('"_user_"', (string) self::contextJsonOf($tree, 'manual_invalidate'));
         $this->assertStringContainsString('"result":"failed"', (string) self::closeContextJsonOf($tree, 'manual_invalidate_result'));
+    }
+
+    public function testUnserializeRestoresPreChangePayloadWithLoggerKey(): void
+    {
+        $logger = new RecordingSemanticLogger();
+        $storage = self::getResourceStorageInstance($logger);
+        $data = $storage->__serialize();
+        unset($data['log']);
+        $data['logger'] = $logger;
+
+        $restored = (new ReflectionClass(ResourceStorage::class))->newInstanceWithoutConstructor();
+        $restored->__unserialize($data);
+
+        $this->assertTrue($restored->saveValue($this->ro, 10));
+        $this->assertCount(1, $logger->events);
+        $this->assertInstanceOf(SaveValueContext::class, $logger->events[0]);
     }
 
     private function dependencies(AbstractUri $uri): Dependencies

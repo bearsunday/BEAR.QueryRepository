@@ -7,11 +7,7 @@ namespace BEAR\QueryRepository\Log\Context;
 use Koriym\SemanticLogger\AbstractContext;
 
 /**
- * Event: what the resource declared about its lifetime.
- *
- * The resolved TTL alone cannot say whether an entry is meant to expire: the `never` preset
- * resolves to a finite number, and which number that is depends on how the application bound
- * `Expiry`. The declaration is deployment-independent, so it is recorded as declared.
+ * Event: what the resource declared about its lifetime, recorded as declared.
  */
 final class CachePolicyContext extends AbstractContext
 {

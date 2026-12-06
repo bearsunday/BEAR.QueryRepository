@@ -6,13 +6,7 @@ namespace BEAR\QueryRepository\Log\Context;
 
 use Koriym\SemanticLogger\AbstractContext;
 
-/**
- * Open: an application-initiated (manual) tag invalidation.
- *
- * Emitted only when invalidateTags() is top-level (not nested inside a request
- * GET or a write command), so a direct invalidation stands out from one the
- * framework drove. The outcome is recorded on the close InvalidateContext.
- */
+/** Open: a manual tag invalidation, emitted only when invalidateTags() is top-level; the outcome is on the close InvalidateContext */
 final class ManualInvalidateContext extends AbstractContext
 {
     public const string TYPE = 'manual_invalidate';

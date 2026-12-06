@@ -6,9 +6,7 @@ namespace BEAR\QueryRepository\Log\Context;
 
 use Koriym\SemanticLogger\AbstractContext;
 
-/**
- * Event: a donut was rebuilt (cache miss path).
- */
+/** Event: a donut was rebuilt (cache miss path). */
 final class RefreshDonutContext extends AbstractContext
 {
     public const string TYPE = 'refresh_donut';

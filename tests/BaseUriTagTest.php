@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\BaseUriTag;
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
+use BEAR\QueryRepository\Internal\GlobalServerContext;
 use BEAR\Resource\ResourceObject;
 use BEAR\Resource\Uri;
 use ErrorException;

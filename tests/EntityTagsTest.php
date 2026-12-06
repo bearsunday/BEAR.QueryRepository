@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\EntityTags;
 use PHPUnit\Framework\TestCase;
 
 class EntityTagsTest extends TestCase

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\CacheableClassMatcher;
 use FakeVendor\HelloWorld\Resource\Page\Mx\CANone;
 use FakeVendor\HelloWorld\Resource\Page\Mx\CRNone;
 use FakeVendor\HelloWorld\Resource\Page\Mx\DCNone;

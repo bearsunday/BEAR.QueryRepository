@@ -1,0 +1,12 @@
+{
+    "require-dev": {
+        "ray/object-visual-grapher": "^1.0",
+        "smeghead/php-class-diagram": "^1.6"
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.4.99"
+        }
+    }
+}
