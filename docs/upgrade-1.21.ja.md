@@ -56,7 +56,8 @@ ETag はリソースキャッシュ本体に保存されるようになり、独
 
 - `StorageMemcachedEtagModule` のインストールを削除してください。
 - 独自の `#[EtagPool]` 束縛を削除してください（参照されません）。
-- `ResourceStorageInterface::saveEtag()` / `deleteEtag()` の呼び出しを削除し、URI タグによる `invalidateTags()` に置き換えてください。
+- `ResourceStorageInterface::saveEtag()` の呼び出しを削除してください（代替不要 — 保存済みエントリ自体が ETag を保持します）。
+- `ResourceStorageInterface::deleteEtag()` の呼び出しは、URI タグによる `invalidateTags()` に置き換えてください。
 
 ### 2.2 カスタム `ResourceStorageInterface` 実装の更新
 
@@ -78,15 +79,15 @@ public function saveDonut(AbstractUri $uri, ResourceDonut $donut, int|null $ttl,
 対応方法：
 
 - **通常の PHP-FPM / CLI アプリ**：`DevQueryRepositoryLogModule` / `ProdQueryRepositoryLogModule` はそのまま動作し、シャットダウン時に自動で書き出されます。
-- **常駐ランタイム（Swoole / RoadRunner）**：`#[CacheLog]` 付きで独自の `SemanticLoggerInterface` を束縛し、Injector から `BEAR\QueryRepository\Log\LogFlush` を取得してリクエスト末尾で `$logFlush->flush()` を呼んでください。
-- **テストで `#[CacheLog]` に `SafeSemanticLogger` を束縛していた箇所**：`new ProdQueryRepositoryLogModule('php://memory')`（または独自の `SemanticLoggerInterface` 実装）に置き換えてください。
+- **常駐ランタイム（Swoole / RoadRunner）**：`#[CacheLog]` 付きで独自の `SemanticLoggerInterface` を束縛し、Injector から `BEAR\QueryRepository\Log\LogFlush` を取得してリクエスト末尾で `$logFlush->flush($logger)` を呼んでください。
+- **テストで `#[CacheLog]` に `SafeSemanticLogger` を束縛していた箇所**：`new ProdQueryRepositoryLogModule('php://memory')`（または独自の `SemanticLoggerInterface` 実装）に置き換えてください（`RR_MODE` 設定時や Swoole コルーチン内では `ProdQueryRepositoryLogModule` が `NullSemanticLogger` を返すため、その環境では独自の `SemanticLoggerInterface` を束縛してください）。
 - **観測用ハーネスやスキル**（旧 `bear-observe` の `harness/check.php` 等）：`LogSinkInterface` と `#[EtagPool]` の検査・束縛を削除してください。
 
 ### 2.4 名前空間・ディレクトリ整理への追従（`Interceptor\` / `Internal\`）
 
-Public API クラスおよび公開モジュールは `BEAR\QueryRepository\*` の FQCN を 100% 維持しています（モジュールは `src/Module/` に配置されていますが名前空間は変わりません）。
+Public API クラスおよびトップレベルの公開モジュールは `BEAR\QueryRepository\*` の FQCN を 100% 維持しています（トップレベルモジュールは `src/Module/` に配置されていますが名前空間は変わりません。CDN モジュールの `FastlyModule` / `AkamaiModule` は引き続き `src/Cdn/`・`BEAR\QueryRepository\Cdn` 名前空間です）。
 
-- **AOP インターセプタ**は `BEAR\QueryRepository\Interceptor\*` へ移動しました（`CacheInterceptor`, `CommandInterceptor`, `HttpCacheInterceptor`, `DonutCacheInterceptor`, `DonutCacheableResponseInterceptor`）。インターセプタの名前空間を検査するテストがある場合は `'BEAR\QueryRepository\Interceptor\'` に更新してください。
+- **AOP インターセプタ**は `BEAR\QueryRepository\Interceptor\*` へ移動しました（`CacheInterceptor`, `CommandInterceptor`, `HttpCacheInterceptor`, `DonutCacheInterceptor`, `DonutCacheableResponseInterceptor`）。インターセプタの名前空間を検査するテストがある場合は `'BEAR\QueryRepository\Interceptor\\'` に更新してください。
 - **`@internal` クラス**は `BEAR\QueryRepository\Internal\*` へ移動しました。内部クラスを直接参照・`new` していた場合は、公開インターフェース（`QueryRepositoryInterface`, `DonutRepositoryInterface`, `ResourceStorageInterface`, `UriTagInterface`, `EtagSetterInterface` 等）を Injector から取得してください。
 - `MatchQueryInterface` は `@deprecated` になりました（`src-deprecated/` へ移動、1.x では BC 維持）。
 
@@ -114,6 +115,7 @@ Public API クラスおよび公開モジュールは `BEAR\QueryRepository\*` �
 5. **ドーナツキャッシュと `#[DependsOn]`**
    - テンプレート描画中に呼んだ `CacheDependencyInterface::depends()` はドーナツテンプレートにタグ付けされなくなりました。依存はページ `body` のトップレベルに埋め込んでください。
    - JSON / HAL レンダラ配下の `#[CacheableResponse]` / `#[DonutCache]` は `body` をシリアライズ保存するため、クロージャ等のシリアライズ不能オブジェクトを `body` に含めないでください。
+   - `1.20.0` で追加された行クラス上の `#[DependsOn]` は読まれなくなりました。一覧リソースの `onGet()` へ移し、行配列を保持するトップレベル `body` キーを `key: ...` で指定してください（そのまま残すと行更新時に一覧が古いままになります）。
    - `onGet()` の `#[DependsOn]` は戻り値 `body` のキーを優先参照し、配列展開変数（`{?id*}`）に対応しました。
 6. **セマンティックログスキーマ変更**
    - `command` エントリから `source` が削除され、`method` と `annotations` のみになりました。
@@ -125,17 +127,17 @@ Public API クラスおよび公開モジュールは `BEAR\QueryRepository\*` �
 
 ### 4.1 環境変数ベースのストレージモジュール（非推奨モジュールの後継）
 
-`StorageRedisDsnModule` と `StorageMemcachedModule` は認証情報がコンパイル済み DI に埋め込まれるため `@deprecated` になりました。環境変数からランタイム解決する新モジュールへの移行を推奨します：
+`StorageRedisDsnModule` と `StorageMemcachedModule` は認証情報がコンパイル済み DI に埋め込まれるため `@deprecated` になりました。プロセス環境変数からランタイム解決する新モジュールへの移行を推奨します（`Ray\Di\EnvProvider` は `$_ENV` ではなく `getenv()` で読むため、プロセス環境変数または `putenv()` で設定してください）：
 
 ```php
-// Redis: 実行時に $_ENV['REDIS_DSN'] を読み込む（Ray\Di\EnvProvider）
+// Redis: 実行時に getenv('REDIS_DSN') を読み込む（Ray\Di\EnvProvider）
 $this->install(new StorageRedisEnvModule('REDIS_DSN'));
 
-// Memcached: 実行時に $_ENV['MEMCACHED_SERVERS'] を読み込む（例: "host1:11211,host2:11211"）
+// Memcached: 実行時に getenv('MEMCACHED_SERVERS') を読み込む（例: "host1:11211,host2:11211"）
 $this->install(new StorageMemcachedEnvModule('MEMCACHED_SERVERS'));
 
 // PDO（symfony/cache ^8.2 必須）: 単一 SELECT 読み取り・物理タグ削除
-// 孤立した cache_tags 行を回収するため定期的に prune() を実行してください。
+// DSN・認証情報は getenv() で取得。孤立した cache_tags 行を回収するため定期的に prune() を実行してください。
 $this->install(new StoragePdoModule('CACHE_PDO_DSN', 'CACHE_PDO_USER', 'CACHE_PDO_PASS'));
 ```
 

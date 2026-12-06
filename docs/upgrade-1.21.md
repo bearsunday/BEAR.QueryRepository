@@ -56,7 +56,8 @@ Stored entries now hold their own ETag, so the separate ETag pool is no longer r
 
 - Remove `StorageMemcachedEtagModule` installations.
 - Remove any custom `#[EtagPool]` bindings (no longer read).
-- Remove calls to `ResourceStorageInterface::saveEtag()` and `deleteEtag()`; use `invalidateTags()` with the URI tag instead.
+- Remove calls to `ResourceStorageInterface::saveEtag()` (no replacement needed — the stored entry carries its own ETag).
+- Replace calls to `ResourceStorageInterface::deleteEtag()` with `invalidateTags()` using the URI tag.
 
 ### 2.2 Update custom `ResourceStorageInterface` implementations
 
@@ -78,15 +79,15 @@ The log modules now record with one logger per process and flush at shutdown via
 What to change:
 
 - **Standard PHP-FPM / CLI apps**: `DevQueryRepositoryLogModule` and `ProdQueryRepositoryLogModule` work without changes and flush automatically at shutdown.
-- **Long-running runtimes (Swoole / RoadRunner)**: bind your own `SemanticLoggerInterface` annotated with `#[CacheLog]`, obtain `BEAR\QueryRepository\Log\LogFlush` from the injector, and call `$logFlush->flush()` at the end of each request.
-- **Tests that bound `SafeSemanticLogger` for `#[CacheLog]`**: install `new ProdQueryRepositoryLogModule('php://memory')` (or bind your own `SemanticLoggerInterface`) instead.
+- **Long-running runtimes (Swoole / RoadRunner)**: bind your own `SemanticLoggerInterface` annotated with `#[CacheLog]`, obtain `BEAR\QueryRepository\Log\LogFlush` from the injector, and call `$logFlush->flush($logger)` with your request logger at the end of each request.
+- **Tests that bound `SafeSemanticLogger` for `#[CacheLog]`**: install `new ProdQueryRepositoryLogModule('php://memory')` (or bind your own `SemanticLoggerInterface` — note that when `RR_MODE` is set or inside a Swoole coroutine, `ProdQueryRepositoryLogModule` provides `NullSemanticLogger`, so bind a custom logger in those runtimes).
 - **Custom observability harnesses / checks** (e.g., older `bear-observe` scripts): remove checks for `LogSinkInterface` and `#[EtagPool]`.
 
 ### 2.4 Namespace reorganization (`Interceptor\` and `Internal\`)
 
-Public API classes and modules keep their exact `BEAR\QueryRepository\*` FQCNs (modules moved physically to `src/Module/` with unchanged namespace via PSR-4).
+Public API classes and top-level modules keep their exact `BEAR\QueryRepository\*` FQCNs (top-level modules moved physically to `src/Module/` with unchanged namespace via PSR-4; CDN modules `FastlyModule` and `AkamaiModule` remain in `src/Cdn/` under `BEAR\QueryRepository\Cdn`).
 
-- **AOP interceptors** moved to `BEAR\QueryRepository\Interceptor\*` (`CacheInterceptor`, `CommandInterceptor`, `HttpCacheInterceptor`, `DonutCacheInterceptor`, `DonutCacheableResponseInterceptor`). Update any test or reflection code asserting interceptor namespaces (e.g., `'BEAR\QueryRepository\Interceptor\'`).
+- **AOP interceptors** moved to `BEAR\QueryRepository\Interceptor\*` (`CacheInterceptor`, `CommandInterceptor`, `HttpCacheInterceptor`, `DonutCacheInterceptor`, `DonutCacheableResponseInterceptor`). Update any test or reflection code asserting interceptor namespaces (e.g., `'BEAR\QueryRepository\Interceptor\\'`).
 - **`@internal` classes** moved to `BEAR\QueryRepository\Internal\*`. Do not instantiate internal classes directly; inject the public interfaces (`QueryRepositoryInterface`, `DonutRepositoryInterface`, `ResourceStorageInterface`, `UriTagInterface`, `EtagSetterInterface`, etc.) instead.
 - `MatchQueryInterface` is `@deprecated` (moved to `src-deprecated/`, kept for 1.x BC).
 
@@ -116,6 +117,7 @@ Review these before deploying to production:
 5. **Donut & `#[DependsOn]` semantics**
    - `CacheDependencyInterface::depends()` called from inside a template render no longer tags the stored donut template — embed dependencies at the top level of the page body instead.
    - Under JSON/HAL renderers, `#[CacheableResponse]` / `#[DonutCache]` pages store their body, which must be serializable (no closures or unserializable objects).
+   - `#[DependsOn]` on a row class (added in `1.20.0`) is no longer read — move the declaration to the list resource's `onGet()` with `key: ...` naming the top-level body key holding the rows; otherwise row writes will leave the list stale.
    - `#[DependsOn]` on `onGet()` resolves variables from the returned body first, falling back to method arguments, and supports exploded query variables (`{?id*}`).
 6. **Semantic log schema changes**
    - `command` entries contain `method` and `annotations` only (`source` was removed).
@@ -127,17 +129,17 @@ Review these before deploying to production:
 
 ### 4.1 Environment-variable storage modules (replaces deprecated DSN/server modules)
 
-`StorageRedisDsnModule` and `StorageMemcachedModule` are `@deprecated` because they compile credentials into DI bindings. Migrate to the runtime env-var modules:
+`StorageRedisDsnModule` and `StorageMemcachedModule` are `@deprecated` because they compile credentials into DI bindings. Migrate to the runtime env-var modules (note: `Ray\Di\EnvProvider` reads from the process environment via `getenv()`, not `$_ENV`, so set variables in the process environment, e.g. via `putenv()` or server env):
 
 ```php
-// Redis: reads $_ENV['REDIS_DSN'] at runtime via Ray\Di\EnvProvider
+// Redis: reads getenv('REDIS_DSN') at runtime via Ray\Di\EnvProvider
 $this->install(new StorageRedisEnvModule('REDIS_DSN'));
 
-// Memcached: reads $_ENV['MEMCACHED_SERVERS'] at runtime (e.g. "host1:11211,host2:11211")
+// Memcached: reads getenv('MEMCACHED_SERVERS') at runtime (e.g. "host1:11211,host2:11211")
 $this->install(new StorageMemcachedEnvModule('MEMCACHED_SERVERS'));
 
 // PDO (requires symfony/cache ^8.2): single-SELECT reads, physical tag deletion
-// Schedule periodic prune() calls to reclaim orphaned cache_tags rows.
+// Reads getenv() for DSN/user/password. Schedule periodic prune() calls to reclaim orphaned cache_tags rows.
 $this->install(new StoragePdoModule('CACHE_PDO_DSN', 'CACHE_PDO_USER', 'CACHE_PDO_PASS'));
 ```
 
