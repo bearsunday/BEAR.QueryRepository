@@ -15,6 +15,7 @@ use function sprintf;
  * Reads each onGet() parameter by name or its snake_case key (`user_id` for `$userId`); a #[ResourceParam] one only if the query holds it
  *
  * @internal
+ * @psalm-suppress DeprecatedInterface
  */
 final class MatchQuery implements MatchQueryInterface
 {

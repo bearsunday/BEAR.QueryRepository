@@ -10,9 +10,9 @@ use BEAR\QueryRepository\Exception\UnmatchedQuery;
 use BEAR\QueryRepository\Internal\CacheableClassMatcher;
 use BEAR\QueryRepository\Internal\CommandQuery;
 use BEAR\QueryRepository\Internal\CommandScope;
+use BEAR\QueryRepository\Internal\MatchQuery;
 use BEAR\QueryRepository\Internal\RefreshAnnotatedCommand;
 use BEAR\QueryRepository\Internal\RefreshTemplateValidator;
-use BEAR\QueryRepository\MatchQueryInterface;
 use BEAR\QueryRepository\QueryRepositoryInterface;
 use BEAR\RepositoryModule\Annotation\CacheableResponse;
 use BEAR\RepositoryModule\Annotation\RefreshCache;
@@ -40,7 +40,7 @@ final readonly class CommandInterceptor implements MethodInterceptor
     public function __construct(
         private RefreshAnnotatedCommand $command,
         private CommandQuery $commandQuery,
-        private MatchQueryInterface $matchQuery,
+        private MatchQuery $matchQuery,
         private QueryRepositoryInterface $repository,
         private FactoryInterface $factory,
         private InvokerInterface $invoker,
