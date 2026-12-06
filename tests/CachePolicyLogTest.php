@@ -7,8 +7,11 @@ namespace BEAR\QueryRepository;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\Resource\ResourceInterface;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\Injector;
+
+use function json_decode;
 
 /**
  * What the log says about an entry's intended lifetime.
@@ -70,6 +73,32 @@ class CachePolicyLogTest extends TestCase
         $this->assertStringContainsString('"expiryAt":"expiry_at"', $policy, 'the body field that carries the deadline');
         $this->assertStringContainsString('"expiry":null', $policy);
         $this->assertStringContainsString('"expirySecond":null', $policy);
+    }
+
+    /** @return array<string, array{string, array<string, int>}> */
+    public static function declarations(): array
+    {
+        return [
+            'preset' => ['app://self/entry', ['id' => 1]],
+            'second count' => ['app://self/control-none', []],
+            'body field' => ['app://self/control-expiry', []],
+        ];
+    }
+
+    /** @param array<string, int> $query */
+    #[DataProvider('declarations')]
+    public function testTheEntryIsStoredForTheSecondsThePolicyResolvedTo(string $uri, array $query): void
+    {
+        $this->resource->get($uri, $query);
+
+        $tree = $this->flushAndValidate($this->logger);
+        $policy = json_decode((string) self::eventContextJsonOf($tree, 'cache_policy'), true);
+        $saved = json_decode((string) self::eventContextJsonOf($tree, 'save_value'), true);
+
+        $this->assertIsArray($policy);
+        $this->assertIsArray($saved);
+        $this->assertGreaterThan(0, $policy['resolvedTtl']);
+        $this->assertSame($policy['resolvedTtl'], $saved['requestedTtl']);
     }
 
     public function testAResourceWithNoCacheableDeclarationHasNoPolicy(): void
