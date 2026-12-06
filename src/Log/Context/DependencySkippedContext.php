@@ -8,10 +8,7 @@ use BEAR\Resource\ResourceObject;
 use Koriym\SemanticLogger\AbstractContext;
 
 /**
- * Event: an embedded child its cached parent does not depend on.
- *
- * A child that has a body is a dependency; the reason is what its body showed at write time.
- * `no_body`: null - on a donut page usually a hole the renderer runs later (a 204 that ran reads the same).
+ * Event: an embedded child its cached parent does not depend on; `reason` is what its body showed at write time.
  */
 final class DependencySkippedContext extends AbstractContext
 {

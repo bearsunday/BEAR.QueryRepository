@@ -24,35 +24,21 @@ final readonly class CliHttpCache implements HttpCacheInterface, UriScopedHttpCa
     ) {
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * Recorded as its own conditional_request scope: a hit is the 304 decision. No
-     * validator presents nothing, so nothing is recorded.
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function isNotModified(array $server): bool
     {
         return $this->conditionalRequest->isNotModified($this->getEtag($server), $server);
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * A validator issued for another URI is not this representation's, so the request is
-     * answered in full.
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function isNotModifiedFor(AbstractUri $uri, array $server): bool
     {
         return $this->conditionalRequest->isNotModifiedFor($uri, $this->getEtag($server));
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * @return void
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function transfer()
     {

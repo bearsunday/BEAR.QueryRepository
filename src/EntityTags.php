@@ -11,29 +11,23 @@ use function substr;
 use function trim;
 
 /**
- * The opaque-tags an `If-None-Match` field value contains
- *
- * The whole value must parse as a list of entity-tags or none are returned, since
- * half-reading a validator risks answering about content nobody asked for.
+ * The opaque-tags an `If-None-Match` value contains; none unless the whole value parses
  *
  * @internal
  */
 final class EntityTags
 {
-    /** Entity-tag: optional weak indicator, then a quoted opaque-tag or a bare legacy token */
     private const ENTITY_TAG_PATTERN = '(?:W\/)?"[^"]*"|[^,"]+';
 
     /** @return list<string> */
     public function of(string $fieldValue): array
     {
         $pattern = '(?:' . self::ENTITY_TAG_PATTERN . ')';
-        // \A/\z anchors (not ^/$) and OWS of SP/HTAB per RFC 9110; anything else rejects the whole field value
         if (! preg_match('/\A[ \t]*' . $pattern . '(?:[ \t]*,[ \t]*' . $pattern . ')*[ \t]*\z/', $fieldValue)) {
             return [];
         }
 
         $opaqueTags = [];
-        // Tokenize as quoted entity-tags (optionally weak) or bare runs, so a comma inside quotes is not split
         preg_match_all('/' . $pattern . '/', $fieldValue, $entityTags);
         foreach ($entityTags[0] as $entityTag) {
             $entityTag = trim($entityTag);

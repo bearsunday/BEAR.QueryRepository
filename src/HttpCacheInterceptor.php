@@ -13,10 +13,7 @@ use Ray\Aop\MethodInvocation;
 use function assert;
 
 /**
- * Interceptor for HTTP Cache-Control header with #[HttpCache] or #[NoHttpCache]
- *
- * Bound to onGet methods of classes marked with #[HttpCache] or #[NoHttpCache]. #[HttpCache] sets a 200 response,
- * #[NoHttpCache] every response.
+ * Sets Cache-Control for onGet of #[HttpCache] (200 responses) and #[NoHttpCache] (every response) classes
  *
  * @see \BEAR\RepositoryModule\Annotation\HttpCache
  * @see \BEAR\RepositoryModule\Annotation\NoHttpCache
@@ -30,9 +27,7 @@ final readonly class HttpCacheInterceptor implements MethodInterceptor
     ) {
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function invoke(MethodInvocation $invocation)
     {

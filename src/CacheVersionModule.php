@@ -24,9 +24,7 @@ final class CacheVersionModule extends AbstractModule
         parent::__construct($module);
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     protected function configure(): void
     {

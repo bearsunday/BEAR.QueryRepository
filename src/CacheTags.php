@@ -27,13 +27,13 @@ final readonly class CacheTags
         return $this->own($ro)->merge($declared ?? TagSet::ofHeaders($ro->headers));
     }
 
-    /** The URI tag, and the base tag that makes the entry reachable by a purge aimed at the bare URI (see BaseUriTag) */
+    /** The URI tag, and the base tag that makes the entry reachable by a purge aimed at the bare URI */
     public function own(ResourceObject $ro): TagSet
     {
         return new TagSet([($this->uriTag)($ro->uri), ($this->baseUriTag)($ro)]);
     }
 
-    /** Puts the application's key first in the resource's Surrogate-Key, once, so a CDN that ignores the keys past a length limit (Fastly: 16,384 bytes) still reads it */
+    /** Puts the application's key first in Surrogate-Key, so a CDN that truncates long key lists still reads it */
     public function tagHeader(ResourceObject $ro): void
     {
         $tags = $this->ofEntry(new TagSet())->merge(TagSet::ofHeaders($ro->headers));
@@ -50,7 +50,6 @@ final readonly class CacheTags
         return new TagSet([$tag, $this->identityFactory->groupTag($tag)]);
     }
 
-    /** Only the final steps add the application's key: storing an entry and {@see self::tagHeader()} */
     public function ofEntry(TagSet $tags): TagSet
     {
         return $this->appKey === null ? $tags : $tags->merge(new TagSet([$this->appKey]));

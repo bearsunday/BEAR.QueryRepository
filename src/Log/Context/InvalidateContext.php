@@ -11,12 +11,7 @@ use Override;
 /**
  * Event: tag invalidation outcome across the local pool and the CDN purger.
  *
- * Serialized with self-describing status words rather than raw booleans:
- *   roPool -> "invalidated" | "failed"  (Symfony tag invalidation marks the tag
- *             version stale; it does not physically delete)
- *   cdn    -> "purged" | "failed" | "skipped"
- *             ("skipped" = the bound purger is NullPurger, i.e. no CDN is
- *             configured — nothing was purged, but nothing was meant to be)
+ * `cdn` is "skipped" when the bound purger is NullPurger.
  */
 final class InvalidateContext extends AbstractContext implements JsonSerializable
 {

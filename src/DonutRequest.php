@@ -30,13 +30,7 @@ final class DonutRequest implements Stringable, JsonSerializable
     ) {
     }
 
-    /**
-     * Runs the hole and answers its resource
-     *
-     * A Request answers its memoized result, so a child onGet() already read is not run again (#226). Other requests
-     * are invoked directly: bear/async's AsyncRequest keeps its result only for its own rendering, and that rendering
-     * uses a result it was invoked for instead of running the request again.
-     */
+    /** A Request answers its memoized result so a child onGet() already read does not run again (#226) */
     public static function resultOf(AbstractRequest $request): ResourceObject
     {
         /** @psalm-suppress MixedAssignment $executed - Request::jsonSerialize() answers its memoized ResourceObject */
@@ -49,7 +43,6 @@ final class DonutRequest implements Stringable, JsonSerializable
     #[Override]
     public function __toString(): string
     {
-        // Includes the query and the links, so sibling requests on one path get distinct cache entries
         $reference = $this->request->toUri();
         $executed = self::resultOf($this->request);
         // Not (string): the cast turns a render failure into '', which would be stored (#237)

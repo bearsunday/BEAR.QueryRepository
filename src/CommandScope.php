@@ -35,8 +35,6 @@ final readonly class CommandScope
     }
 
     /**
-     * A 4xx result opens the scope too: a command_result with no invalidation under it records that the commands were skipped.
-     *
      * @param MethodInvocation<object> $invocation
      * @param Closure(): void          $commands
      */
@@ -53,9 +51,8 @@ final readonly class CommandScope
     }
 
     /**
-     * A POST to a class that creates rather than addresses an entity lacks onGet()'s required parameters: it is recorded and
-     * its own key skipped, and the URIs it names are still purged. Another method on a stored resource addresses an
-     * existing entity, so the mismatch is thrown; on a resource that stores nothing it is only recorded.
+     * A POST to a class that creates rather than addresses an entity is recorded and its own key skipped;
+     * another method on a stored resource throws the mismatch.
      *
      * @param MethodInvocation<object> $invocation
      */

@@ -41,21 +41,13 @@ final readonly class QueryParameter
         return $this->parameter->getDefaultValue();
     }
 
-    /**
-     * @param array<array-key, mixed> $query
-     *
-     * @return string|null the key that holds a value other than null
-     */
+    /** @param array<array-key, mixed> $query */
     public function valueKey(array $query): string|null
     {
         return $this->key(static fn (string $key): bool => isset($query[$key]));
     }
 
-    /**
-     * @param array<array-key, mixed> $query
-     *
-     * @return string|null the key BEAR.Resource binds it from: one present with null counts when it allows null
-     */
+    /** @param array<array-key, mixed> $query */
     public function bindingKey(array $query): string|null
     {
         $allowsNull = $this->parameter->allowsNull();
@@ -63,11 +55,7 @@ final readonly class QueryParameter
         return $this->key(static fn (string $key): bool => isset($query[$key]) || ($allowsNull && array_key_exists($key, $query)));
     }
 
-    /**
-     * @param array<array-key, mixed> $query
-     *
-     * @return string|null the key that is present, whatever it holds
-     */
+    /** @param array<array-key, mixed> $query */
     public function presentKey(array $query): string|null
     {
         return $this->key(static fn (string $key): bool => array_key_exists($key, $query));

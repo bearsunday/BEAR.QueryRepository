@@ -48,14 +48,9 @@ final class QueryRepositoryModule extends AbstractModule
     #[Override]
     protected function configure(): void
     {
-        // Null cache engine default
         $this->bind(AdapterInterface::class)->annotatedWith(ResourceObjectPool::class)->to(NullAdapter::class);
-        // Null cache log default: the log costs nothing and imposes no flush duty until an
-        // app installs DevQueryRepositoryLogModule or ProdQueryRepositoryLogModule.
         $this->bind(SemanticLoggerInterface::class)->annotatedWith(CacheLog::class)->to(NullSemanticLogger::class)->in(Scope::SINGLETON);
-        // When null is bound, the same adapter as the one assigned to the ResourceObjectPool is used.
         $this->bind(AdapterInterface::class)->annotatedWith(TagsPool::class)->toInstance(null);
-        // TagAwareAdapterInterface is injected into ResourceStorage
         $this->bind(TagAwareAdapterInterface::class)->annotatedWith(ResourceObjectPool::class)->toConstructor(
             TagAwareAdapter::class,
             [
@@ -63,7 +58,6 @@ final class QueryRepositoryModule extends AbstractModule
                 'tagsPool' => TagsPool::class,
             ],
         );
-        // core
         $this->bind(QueryRepositoryInterface::class)->to(QueryRepository::class)->in(Scope::SINGLETON);
         $this->bind(CacheDependencyInterface::class)->to(CacheDependency::class);
         $this->bind(CacheTags::class);
@@ -84,12 +78,9 @@ final class QueryRepositoryModule extends AbstractModule
         $this->bind(RefreshAnnotatedCommand::class);
         $this->bind(CommandQuery::class);
         $this->bind(UnsafeMethodMatcher::class);
-        // Server context for thread safety (Swoole, RoadRunner, etc.)
         $this->bind(ServerContextInterface::class)->to(GlobalServerContext::class);
         $this->bind(ReplacedEntry::class);
-        // #[Cacheable]
         $this->install(new CacheableModule());
-        // #[CacheableResponse]
         $this->install(new DonutCacheModule());
     }
 }

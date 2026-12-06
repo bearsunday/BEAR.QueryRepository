@@ -17,11 +17,7 @@ use Koriym\SemanticLogger\SemanticLoggerInterface;
 use function hrtime;
 use function round;
 
-/**
- * The cache log as a class that opens scopes writes it
- *
- * @internal
- */
+/** @internal */
 final readonly class CacheLogScope
 {
     public function __construct(
@@ -36,8 +32,6 @@ final readonly class CacheLogScope
     }
 
     /**
-     * The scope closes as a hit or a miss with the time the read took; a read that throws closes as a miss
-     *
      * @param 'resource'|'donut-view'|'etag' $kind
      * @param callable(): array{T, bool}     $answer the answer, and whether the cache gave it
      *
@@ -61,8 +55,7 @@ final readonly class CacheLogScope
     }
 
     /**
-     * A call made outside a request or a write is the application's own: it gets a scope, closed with whether the
-     * operation took effect. One made inside runs in that scope, after $nested is recorded.
+     * Opens a scope only for a top-level call; a nested call records $nested and runs in the enclosing scope.
      *
      * @param class-string<ManualStoreResultContext>|class-string<ManualPurgeResultContext>|class-string<ManualInvalidateResultContext> $result
      * @param callable(): bool                                                                                                          $operation

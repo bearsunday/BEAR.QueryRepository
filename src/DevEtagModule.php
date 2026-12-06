@@ -16,9 +16,6 @@ use Ray\Di\AbstractModule;
  */
 final class DevEtagModule extends AbstractModule
 {
-    /**
-     * {@inheritDoc}
-     */
     #[Override]
     protected function configure(): void
     {

@@ -16,12 +16,9 @@ use Throwable;
 use function assert;
 
 /**
- * Interceptor for TTL-based caching on CQRS queries with #[Cacheable]
- *
- * Bound to query methods (onGet) of classes marked with #[Cacheable].
+ * Interceptor for TTL-based caching of #[Cacheable] onGet()
  *
  * @see \BEAR\RepositoryModule\Annotation\Cacheable
- * @see https://bearsunday.github.io/manuals/1.0/en/cache.html#cacheable
  * @internal
  */
 final readonly class CacheInterceptor implements MethodInterceptor
@@ -79,8 +76,7 @@ final readonly class CacheInterceptor implements MethodInterceptor
         assert($ro instanceof ResourceObject);
         try {
             if ($ro->code !== 200) {
-                // Record the actual non-200 code; without it the purge below reads
-                // as if a 203 and a 404 were the same thing.
+                // Record the actual non-200 code so the purge below can tell them apart.
                 $this->log->event(new PutSkippedContext((string) $ro->uri, 'error-code', $ro->code));
                 // Only this URI's own tag: purge() would also evict its query variants.
                 $this->log->event(new PurgeContext((string) $ro->uri));

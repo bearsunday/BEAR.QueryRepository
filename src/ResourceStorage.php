@@ -48,20 +48,11 @@ use function trim;
  */
 final class ResourceStorage implements ResourceStorageInterface
 {
-    /**
-     * Resource object cache prefix
-     */
     private const KEY_RO = 'ro-';
 
-    /**
-     * Resource static cache prefix
-     */
     private const KEY_DONUT = 'donut-';
 
-    /**
-     * CDN status when the purge did not throw, indexed by (int) no-CDN:
-     * [0] a configured purger ran -> "purged", [1] NullPurger -> "skipped"
-     */
+    /** Indexed by (int) no-CDN: [0] "purged", [1] "skipped" (NullPurger). */
     private const CDN_OK_STATUS = ['purged', 'skipped'];
 
     /** @var ProviderInterface<TagAwareAdapterInterface> */
@@ -89,9 +80,7 @@ final class ResourceStorage implements ResourceStorageInterface
         $this->roPool = $roPoolProvider->get();
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function get(AbstractUri $uri): ResourceState|null
     {
@@ -110,10 +99,7 @@ final class ResourceStorage implements ResourceStorageInterface
         return $donut;
     }
 
-    /**
-     * A validator is "K.H". K and the request's vary values name the entry, so one read decides,
-     * and another variant's validator finds this request's entry, not its own.
-     */
+    /** A validator is "K.H"; K and the request's vary values locate the entry. */
     #[Override]
     public function validatedEntry(string $ifNoneMatch, AbstractUri|null $uri = null): ResourceState|null
     {
@@ -134,18 +120,14 @@ final class ResourceStorage implements ResourceStorageInterface
         return null;
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function hasEtag(string $etag): bool
     {
         return $this->validatedEntry($etag) !== null;
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function invalidateTags(array $tags): bool
     {
@@ -158,8 +140,6 @@ final class ResourceStorage implements ResourceStorageInterface
         $start = hrtime(true);
         $roOk = $this->guard(fn (): bool => $this->roPool->invalidateTags($tags));
 
-        // The outcome is logged before the failure is raised, and the local pool is invalidated
-        // first, so a caller that retries does not double-invalidate.
         $purgerError = null;
         try {
             ($this->purger)(implode(' ', $tags));
@@ -175,22 +155,14 @@ final class ResourceStorage implements ResourceStorageInterface
         ));
 
         if ($purgerError !== null) {
-            // Fail-closed, and typed like the rest of the cache path: a command throws it once its other purges
-            // and reads have run, and a direct call has no catch, so it reaches the caller and the write is not
-            // reported as done. The automatic write inside a GET does catch it, and degrades - that request
-            // changed nothing, so nothing at the edge became stale by it.
+            // Fail-closed: a command throws it after its other purges and reads; the automatic write inside a GET catches it and degrades.
             throw new CacheStoreException(previous: $purgerError);
         }
 
         return $roOk;
     }
 
-    /**
-     * CDN status when the purge did not throw: "skipped" when no CDN is configured
-     * (NullPurger), "purged" when a real purger ran — a branch-free lookup
-     *
-     * @return "purged"|"skipped"
-     */
+    /** @return "purged"|"skipped" */
     private function getCdnOkStatus(): string
     {
         return self::CDN_OK_STATUS[(int) ($this->purger instanceof NullPurger)];
@@ -224,9 +196,7 @@ final class ResourceStorage implements ResourceStorageInterface
         return $this->saveResourceState($ro, $body, $ro->view, $ttl, SaveViewContext::class);
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function saveDonut(AbstractUri $uri, ResourceDonut $donut, int|null $ttl, array $headerKeys): bool
     {
@@ -234,8 +204,7 @@ final class ResourceStorage implements ResourceStorageInterface
         $key = $this->getUriKey($uri, self::KEY_DONUT);
         $headerKeys = $this->cacheTags->ofEntry(new TagSet($headerKeys))->toArray();
         $saved = $this->saveToPool($key, $donut, $headerKeys, $ttl);
-        // saved=false is logged, not asserted: a quiet store failure must stay observable
-        // in the log (an assert here would throw AFTER the event, contradicting it).
+        // saved=false is logged, not asserted, so a store failure stays observable.
         $this->log->event(new SaveDonutContext((string) $uri, $headerKeys, $ttl, $saved));
 
         return $saved;
@@ -257,9 +226,7 @@ final class ResourceStorage implements ResourceStorageInterface
         $this->locateEtag($ro);
         $resourceState = ResourceState::create($ro, $body, $view);
         $key = $this->getUriKey($ro->uri, self::KEY_RO);
-        // An ETag is never an invalidation tag: it is content-versioned, so each version
-        // would leave a tag Set that nothing invalidates and a volatile-* eviction policy
-        // never reclaims.
+        // An ETag is content-versioned; as a tag it would leave Sets nothing invalidates.
         $tags = $this->cacheTags->ofEntry($this->cacheTags->tags($ro, $tags === null ? null : new TagSet($tags)))->toArray();
         $saved = $this->saveToPool($key, $resourceState, $tags, $ttl);
         $this->log->event(new $contextClass((string) $ro->uri, $tags, $ttl, $saved));
@@ -267,10 +234,7 @@ final class ResourceStorage implements ResourceStorageInterface
         return $saved;
     }
 
-    /**
-     * Prefix the validator with the K of the entry about to hold it, so a later If-None-Match
-     * finds that entry by itself. Any EtagSetterInterface works: K is added here, not there.
-     */
+    /** Prefix the validator with the K of the entry that will hold it. */
     private function locateEtag(ResourceObject $ro): void
     {
         if (! isset($ro->headers[Header::ETAG])) {
@@ -310,11 +274,7 @@ final class ResourceStorage implements ResourceStorageInterface
         });
     }
 
-    /**
-     * Native tag-aware adapters (e.g. PdoTagAwareAdapter) write the item before its tag rows, so a
-     * failed or throwing save can leave an untagged entry behind. TagAwareAdapter verifies tag versions
-     * on read, so skipping cleanup avoids extra round trips when its backend is unreachable.
-     */
+    /** Skip cleanup on TagAwareAdapter: it verifies tag versions on read. Native adapters can leave an untagged entry after a failed save. */
     private function cleanupPartialSave(string $key): void
     {
         if ($this->roPool instanceof TagAwareAdapter) {
@@ -343,15 +303,7 @@ final class ResourceStorage implements ResourceStorageInterface
     }
 
     /**
-     * Run a store interaction, and let only its failure be the kind a cache path may swallow
-     *
-     * An interceptor degrades rather than failing a request whose response is already correct, but
-     * `catch (Throwable)` there swallowed everything a write touches - a renderer with a bug, a
-     * logic error introduced later. Wrapping here is what lets the catch be narrow: what the pool
-     * raises arrives as CacheStoreException, and everything else keeps travelling.
-     *
-     * The CDN purge in invalidateTags() is raised by hand instead: its outcome is logged and the
-     * local pool invalidated before it leaves, which a wrapper around the call cannot order.
+     * Wraps store failures as CacheStoreException so interceptors can catch narrowly.
      *
      * @param callable(): T $io
      *

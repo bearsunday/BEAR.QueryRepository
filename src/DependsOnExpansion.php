@@ -47,10 +47,8 @@ final readonly class DependsOnExpansion
     }
 
     /**
-     * Each variable is read from the row, then the body's top level, then the arguments, past a value that cannot expand; with
-     * `key`, one any row holds is read from the rows alone: {@see DependsOn}. A row that lacks a variable is skipped, and the
-     * declaration fails when every row does, or, with `key`, when its rows hold none of its variables. Without a row, the top
-     * level and the arguments name a URI, or none when they cannot.
+     * Each variable is read from the row, then the body's top level, then the arguments; see {@see DependsOn} for `key`.
+     * Throws when no row can expand the template.
      *
      * @param list<array<array-key, mixed>> $rows
      *

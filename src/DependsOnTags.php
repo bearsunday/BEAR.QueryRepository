@@ -53,9 +53,6 @@ final class DependsOnTags
     }
 
     /**
-     * Each declaration expands with the rows it reads and the arguments, which are not on the write path, so they are rebuilt from
-     * the request query and the defaults: {@see DependsOnExpansion::tags()}
-     *
      * @param list<DependsOn> $declarations
      *
      * @return list<string>

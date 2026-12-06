@@ -13,38 +13,29 @@ use function in_array;
 use function strtolower;
 
 /**
- * Matches a resource's unsafe methods, the write handlers BEAR.Resource dispatches to: onPut, onPost, onPatch and onDelete
- *
- * A method matcher; it matches no class.
+ * Matches onPut, onPost, onPatch and onDelete; it matches no class
  *
  * @internal
  */
 final class UnsafeMethodMatcher extends AbstractMatcher
 {
-    /** Lowercased, as PHP method names are case-insensitive */
     private const POST = 'onpost';
 
-    /** Lowercased, as PHP method names are case-insensitive */
     private const WRITES = ['onput', self::POST, 'onpatch', 'ondelete'];
 
-    /** Whether the method is the POST handler, in any letter case */
     public function isPost(ReflectionMethod $method): bool
     {
         return strtolower($method->name) === self::POST;
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function matchesClass(ReflectionClass $class, array $arguments): bool
     {
         return false;
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function matchesMethod(ReflectionMethod $method, array $arguments): bool
     {

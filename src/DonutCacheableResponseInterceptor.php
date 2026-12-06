@@ -10,8 +10,6 @@ use Override;
 /**
  * Interceptor for full response caching on CQRS queries with #[CacheableResponse]
  *
- * Bound to query methods (onGet) of classes marked with #[CacheableResponse].
- *
  * @see \BEAR\RepositoryModule\Annotation\CacheableResponse
  * @see https://bearsunday.github.io/manuals/1.0/en/cache.html#event-driven-content
  * @internal

@@ -28,11 +28,7 @@ use const PHP_EOL;
 /**
  * One line of JSON per session, appended to a stream or a file
  *
- * The shape a log collector expects: `php://stdout` in a container, a path when the host ships
- * files. Writes take an exclusive lock: a session line is longer than an atomic pipe write, so
- * concurrent workers would interleave halves of it. A wrapper that refuses the lock is written
- * anyway rather than dropped.
- *
+ * Writes take an exclusive lock; a wrapper that refuses it is written anyway.
  * A path is created 0600 in a 0700 directory; a `scheme://` target is opened as given.
  */
 final class LogStreamWriter implements LogWriterInterface

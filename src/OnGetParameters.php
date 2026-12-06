@@ -28,12 +28,7 @@ final readonly class OnGetParameters
     ) {
     }
 
-    /**
-     * #[ResourceParam] is read as BEAR\Resource\NamedParamMetas binds: only the onGet() that runs counts, and a
-     * declaration on the method takes the parameter it names from one on the parameter
-     *
-     * @throws ReflectionException When the resource has no onGet().
-     */
+    /** @throws ReflectionException When the resource has no onGet(). */
     public static function of(ResourceObject $ro): self
     {
         $onGet = new ReflectionMethod($ro, 'onGet');

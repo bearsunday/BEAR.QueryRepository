@@ -41,9 +41,7 @@ final readonly class RefreshAnnotatedCommand
     }
 
     /**
-     * The URIs each #[Purge]/#[Refresh] of the method names, in declaration order, then the URI each
-     * #[Link(rel: 'collection')] on the resource's onGet() names (purged only); an href that does not expand
-     * to a resource URI is skipped
+     * The URIs each #[Purge]/#[Refresh] names, then the #[Link(rel: 'collection')] hrefs of onGet() (purged only)
      *
      * @param MethodInvocation<object> $invocation
      */
@@ -76,11 +74,7 @@ final readonly class RefreshAnnotatedCommand
         return new CommandTargets($purge, $refresh);
     }
 
-    /**
-     * Called once every URI is purged, so a GET that throws leaves misses behind, not stale entries
-     *
-     * @param list<Uri> $uris
-     */
+    /** @param list<Uri> $uris */
     public function refresh(array $uris): void
     {
         foreach ($uris as $uri) {
@@ -89,8 +83,6 @@ final readonly class RefreshAnnotatedCommand
     }
 
     /**
-     * The arguments the call passed, under each parameter's name and its snake_case form, as a request would carry them
-     *
      * @param MethodInvocation<object> $invocation
      *
      * @return array<string, mixed>
@@ -114,8 +106,6 @@ final readonly class RefreshAnnotatedCommand
     }
 
     /**
-     * One URI per element of each list given to an exploded query variable: {@see UriTemplates::variableSets()}
-     *
      * @param array<mixed> $query
      *
      * @return list<string>
@@ -132,8 +122,6 @@ final readonly class RefreshAnnotatedCommand
     }
 
     /**
-     * A path-only href takes the context scheme (#[ContextScheme]); a relative href without a leading slash names nothing
-     *
      * @param list<string> $uris
      *
      * @return list<Uri>
@@ -156,11 +144,7 @@ final readonly class RefreshAnnotatedCommand
         return $resourceUris;
     }
 
-    /**
-     * The href of each #[Link(rel: 'collection')] on onGet(), read as BEAR\Resource\Linker reads links
-     *
-     * @return list<string>
-     */
+    /** @return list<string> */
     private function collections(ResourceObject $ro): array
     {
         if (! method_exists($ro, 'onGet')) {

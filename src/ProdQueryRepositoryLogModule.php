@@ -23,22 +23,9 @@ use Ray\Di\Scope;
 /**
  * Records every session, writes the ones that can explain an incident
  *
- * A healthy read is measurably empty of information, so the session is buffered and judged at
- * flush: mutations, effects that were intended and did not happen, and a sample survive as one
- * JSON line each. The line is who else knows: a pool that is down is an availability event its own
- * monitoring sees first, while a write the pool silently refused has no other witness. What this buys is
- * forensics, not monitoring - hit rates and capacity belong to metrics, which are cheaper and
- * more accurate at it. What metrics cannot answer is which tags a purge reached, because a
- * cache write that never happened leaves nothing behind but this log.
- *
- * Requires a host where one process serves one request (PHP-FPM, a CLI script): the session is
- * written when the process shuts down. On a RoadRunner worker or inside a Swoole coroutine
- * recording stays off and `error_log()` says so, because nothing would drain the session; see
- * issue #179. A long-lived CLI consumer is the same hazard and is not detectable.
- *
- * An app that wants to force full recording implements RetentionPolicyInterface and binds it
- * after installing this module - the writer resolves the policy through DI, so the app's binding
- * wins.
+ * Requires one process per request (PHP-FPM, a CLI script): the session is written at shutdown. On a
+ * RoadRunner worker or Swoole coroutine recording stays off and `error_log()` says so (issue #179).
+ * Bind a RetentionPolicyInterface after installing this module to override what is kept.
  */
 final class ProdQueryRepositoryLogModule extends AbstractModule
 {
@@ -65,7 +52,6 @@ final class ProdQueryRepositoryLogModule extends AbstractModule
         $this->bind(RetentionPolicyInterface::class)->toConstructor(KeepMutationsAndFailures::class, ['sampleRate' => self::SAMPLE_RATE]);
         $this->bind(LogWriterInterface::class)->annotatedWith(LogDestination::class)->toConstructor(LogStreamWriter::class, ['stream' => self::STREAM]);
         $this->bind(LogWriterInterface::class)->toConstructor(PolicyLogWriter::class, ['writer' => LogDestination::class]);
-        // LogFlushProvider injects this set, which must exist even when an app adds no writer
         MultiBinder::newInstance($this, LogWriterInterface::class);
         $this->bind(LogFlush::class)->toProvider(LogFlushProvider::class);
         $this->bind(SemanticLoggerInterface::class)->annotatedWith(CacheLog::class)->toProvider(CacheLoggerProvider::class)->in(Scope::SINGLETON);

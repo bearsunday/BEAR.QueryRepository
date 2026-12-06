@@ -36,13 +36,9 @@ final class Dependencies
     }
 
     /**
-     * Tags the embedded resource with what it declares in #[DependsOn], what its #[ResourceParam] read and what the
-     * requests it embeds and ran pass up. What it declares is read once per URI: a page's material is read before the
-     * page renders, while its body is as onGet() left it, and read again as the request of its own the page renders.
-     * What the requests below pass up is read each time and kept with what was found before, as those requests may run
-     * in between: a hole runs its own as the page renders.
+     * Declarations are read once per URI; what the embedded requests pass up is read each time.
      *
-     * @return bool whether the page depends on it: it has a body, a declaration, an ETag or a Surrogate-Key
+     * @return bool whether the page depends on it
      */
     public function embedded(ResourceObject $ro): bool
     {
@@ -50,10 +46,9 @@ final class Dependencies
     }
 
     /**
-     * Tags the embedded resource with what its own result declares, read each time: two requests for one URI may return
-     * different bodies
+     * Reads the result's own declarations each time: one URI may return different bodies.
      *
-     * @return bool whether the parent depends on it, as {@see self::embedded()}
+     * @return bool whether the parent depends on it
      */
     public function read(ResourceObject $ro): bool
     {
@@ -88,11 +83,7 @@ final class Dependencies
         return $this->found[$key];
     }
 
-    /**
-     * What the resource declares, what its #[ResourceParam] read and what the requests it embeds pass up; null when none
-     *
-     * @param Closure(ResourceObject): bool $embedded reads each request it embeds
-     */
+    /** @param Closure(ResourceObject): bool $embedded reads each request it embeds */
     private function ofResult(ResourceObject $ro, Closure $embedded): TagSet|null
     {
         $declared = $this->dependsOnTags->declared($ro);
@@ -101,11 +92,7 @@ final class Dependencies
         return $read->isEmpty() ? $declared : ($declared ?? new TagSet())->merge($read);
     }
 
-    /**
-     * The tags of each request the resource embeds and ran that it depends on
-     *
-     * @param Closure(ResourceObject): bool $embedded
-     */
+    /** @param Closure(ResourceObject): bool $embedded */
     private function passedUp(ResourceObject $ro, Closure $embedded): TagSet
     {
         $tags = new TagSet();

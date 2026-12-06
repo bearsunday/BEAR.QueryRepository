@@ -28,11 +28,7 @@ final readonly class ExpiringTags implements AdapterInterface
         return $this->pool->getItem($key);
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * @return iterable<string, CacheItem>
-     */
+    /** @return iterable<string, CacheItem> */
     #[Override]
     public function getItems(array $keys = []): iterable
     {

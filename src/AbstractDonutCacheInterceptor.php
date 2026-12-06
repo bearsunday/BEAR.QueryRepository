@@ -44,7 +44,6 @@ abstract class AbstractDonutCacheInterceptor implements MethodInterceptor
         /** @var ResourceObject $fresh */
         $fresh = $invocation->proceed();
 
-        // The raw, un-rendered result must not reach the caller: a later cast could run an untracked hole
         return $this->handleProceedResult($fresh);
     }
 
@@ -76,7 +75,6 @@ abstract class AbstractDonutCacheInterceptor implements MethodInterceptor
         return $this->putRecorded($ro);
     }
 
-    /** Run the donut write, degrading a store failure and recording either way */
     private function putRecorded(ResourceObject $ro): ResourceObject
     {
         try {
