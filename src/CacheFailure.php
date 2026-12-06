@@ -41,13 +41,11 @@ final readonly class CacheFailure
      */
     public function record(string $uri, string $operation, Throwable $e): CacheStoreException
     {
-        $cause = $e instanceof CacheStoreException ? $e->getPrevious() ?? $e : $e;
+        $ofStore = $e instanceof CacheStoreException ? $e : null;
+        $cause = $ofStore?->getPrevious() ?? $e;
         $this->logger->event(new CacheErrorContext($uri, $operation, $cause->getMessage(), $cause::class));
-        if (! $e instanceof CacheStoreException) {
-            throw $e;
-        }
 
-        return $e;
+        return $ofStore ?? throw $e;
     }
 
     public function warn(CacheStoreException $e): void

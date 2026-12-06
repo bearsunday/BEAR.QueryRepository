@@ -12,11 +12,10 @@ use BEAR\QueryRepository\Log\Context\SaveDonutContext;
 use BEAR\QueryRepository\Log\Context\SaveDonutViewContext;
 use BEAR\QueryRepository\Log\Context\SaveValueContext;
 use BEAR\QueryRepository\Log\Context\SaveViewContext;
-use BEAR\QueryRepository\Log\TopLevelAwareInterface;
-use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\ResourceObject;
+use Koriym\SemanticLogger\NullSemanticLogger;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use Ray\Di\Di\Set;
@@ -39,7 +38,8 @@ use function trim;
 
 /**
  * @psalm-type Props = array{
- *     logger: SemanticLoggerInterface,
+ *     log?: CacheLogScope,
+ *     logger?: SemanticLoggerInterface,
  *     purger:PurgerInterface,
  *     roProvider:ProviderInterface<TagAwareAdapterInterface>,
  *     identityFactory: CacheIdentityFactory,
@@ -73,8 +73,7 @@ final class ResourceStorage implements ResourceStorageInterface
 
     /** @param ProviderInterface<TagAwareAdapterInterface> $roPoolProvider */
     public function __construct(
-        #[CacheLog]
-        private SemanticLoggerInterface $logger,
+        private CacheLogScope $log,
         private PurgerInterface $purger,
         private readonly CacheIdentityFactory $identityFactory,
         #[Set(TagAwareAdapterInterface::class, ResourceObjectPool::class)]
@@ -99,8 +98,7 @@ final class ResourceStorage implements ResourceStorageInterface
     #[Override]
     public function get(AbstractUri $uri): ResourceState|null
     {
-        $item = $this->guard(fn () => $this->roPool->getItem($this->getUriKey($uri, self::KEY_RO)));
-        $state = $item->get();
+        $state = $this->read($this->getUriKey($uri, self::KEY_RO));
         assert($state instanceof ResourceState || $state === null);
 
         return $state;
@@ -109,9 +107,7 @@ final class ResourceStorage implements ResourceStorageInterface
     #[Override]
     public function getDonut(AbstractUri $uri): ResourceDonut|null
     {
-        $key = $this->getUriKey($uri, self::KEY_DONUT);
-        $item = $this->guard(fn () => $this->roPool->getItem($key));
-        $donut = $item->get();
+        $donut = $this->read($this->getUriKey($uri, self::KEY_DONUT));
         assert($donut instanceof ResourceDonut || $donut === null);
 
         return $donut;
@@ -131,8 +127,7 @@ final class ResourceStorage implements ResourceStorageInterface
                 continue;
             }
 
-            $key = $this->identityFactory->storageKey($entryLocator, self::KEY_RO);
-            $state = $this->guard(fn () => $this->roPool->getItem($key))->get();
+            $state = $this->read($this->identityFactory->storageKey($entryLocator, self::KEY_RO));
             assert($state instanceof ResourceState || $state === null);
             if (in_array($state?->headers[Header::ETAG] ?? null, ['"' . $opaqueTag . '"', 'W/"' . $opaqueTag . '"'], true)) {
                 return $state;
@@ -157,45 +152,40 @@ final class ResourceStorage implements ResourceStorageInterface
     #[Override]
     public function invalidateTags(array $tags): bool
     {
-        // A top-level call is a direct (non-AOP) one. Its manual_invalidate scope is open while the pool and
-        // the CDN are invalidated, so what they log is read with the tags, and it closes when they throw.
-        $isTopLevel = $this->logger instanceof TopLevelAwareInterface && $this->logger->isTopLevel();
-        $openId = $isTopLevel ? $this->logger->open(new ManualInvalidateContext($tags)) : null;
-        $invalidated = false;
+        return $this->log->manual(new ManualInvalidateContext($tags), ManualInvalidateResultContext::class, fn (): bool => $this->invalidate($tags));
+    }
+
+    /** @param list<string> $tags */
+    private function invalidate(array $tags): bool
+    {
+        $start = hrtime(true);
+        $roOk = $this->guard(fn (): bool => $this->roPool->invalidateTags($tags));
+
+        // The outcome is logged before the failure is raised, and the local pool is invalidated
+        // first, so a caller that retries does not double-invalidate.
+        $purgerError = null;
         try {
-            $start = hrtime(true);
-            $roOk = $this->guard(fn (): bool => $this->roPool->invalidateTags($tags));
-
-            // The outcome is logged before the failure is raised, and the local pool is invalidated
-            // first, so a caller that retries does not double-invalidate.
-            $purgerError = null;
-            try {
-                ($this->purger)(implode(' ', $tags));
-            } catch (Throwable $e) {
-                $purgerError = $e;
-            }
-
-            $this->logger->event(new InvalidateContext(
-                $tags,
-                roPoolInvalidated: $roOk,
-                cdnStatus: $purgerError === null ? $this->getCdnOkStatus() : 'failed',
-                durationMs: round((hrtime(true) - $start) / 1_000_000, 3),
-            ));
-
-            if ($purgerError !== null) {
-                // Fail-closed, and typed like the rest of the cache path: a command throws it once its other purges
-                // and reads have run, and a direct call has no catch, so it reaches the caller and the write is not
-                // reported as done. The automatic write inside a GET does catch it, and degrades - that request
-                // changed nothing, so nothing at the edge became stale by it.
-                throw new CacheStoreException(previous: $purgerError);
-            }
-
-            return $invalidated = $roOk;
-        } finally {
-            if ($openId !== null) {
-                $this->logger->close(new ManualInvalidateResultContext($invalidated), $openId);
-            }
+            ($this->purger)(implode(' ', $tags));
+        } catch (Throwable $e) {
+            $purgerError = $e;
         }
+
+        $this->log->event(new InvalidateContext(
+            $tags,
+            roPoolInvalidated: $roOk,
+            cdnStatus: $purgerError === null ? $this->getCdnOkStatus() : 'failed',
+            durationMs: round((hrtime(true) - $start) / 1_000_000, 3),
+        ));
+
+        if ($purgerError !== null) {
+            // Fail-closed, and typed like the rest of the cache path: a command throws it once its other purges
+            // and reads have run, and a direct call has no catch, so it reaches the caller and the write is not
+            // reported as done. The automatic write inside a GET does catch it, and degrades - that request
+            // changed nothing, so nothing at the edge became stale by it.
+            throw new CacheStoreException(previous: $purgerError);
+        }
+
+        return $roOk;
     }
 
     /**
@@ -249,7 +239,7 @@ final class ResourceStorage implements ResourceStorageInterface
         $saved = $this->saveToPool($key, $donut, $headerKeys, $ttl);
         // saved=false is logged, not asserted: a quiet store failure must stay observable
         // in the log (an assert here would throw AFTER the event, contradicting it).
-        $this->logger->event(new SaveDonutContext((string) $uri, $headerKeys, $ttl, $saved));
+        $this->log->event(new SaveDonutContext((string) $uri, $headerKeys, $ttl, $saved));
 
         return $saved;
     }
@@ -275,7 +265,7 @@ final class ResourceStorage implements ResourceStorageInterface
         // never reclaims.
         $tags = $this->cacheTags->ofEntry($this->cacheTags->tags($ro, $tags === null ? null : new TagSet($tags)))->toArray();
         $saved = $this->saveToPool($key, $resourceState, $tags, $ttl);
-        $this->logger->event(new $contextClass((string) $ro->uri, $tags, $ttl, $saved));
+        $this->log->event(new $contextClass((string) $ro->uri, $tags, $ttl, $saved));
 
         return $saved;
     }
@@ -340,6 +330,11 @@ final class ResourceStorage implements ResourceStorageInterface
         }
     }
 
+    private function read(string $key): mixed
+    {
+        return $this->guard(fn () => $this->roPool->getItem($key))->get();
+    }
+
     private function nonNegative(int|null $ttl): int|null
     {
         return $ttl === null ? null : max(0, $ttl);
@@ -376,10 +371,11 @@ final class ResourceStorage implements ResourceStorageInterface
         }
     }
 
+    /** @return Props */
     public function __serialize(): array
     {
         return [
-            'logger' => $this->logger,
+            'log' => $this->log,
             'purger' => $this->purger,
             'roProvider' => $this->roPoolProvider,
             'identityFactory' => $this->identityFactory,
@@ -396,7 +392,7 @@ final class ResourceStorage implements ResourceStorageInterface
      */
     public function __unserialize(array $data): void
     {
-        $this->logger = $data['logger'];
+        $this->log = $data['log'] ?? new CacheLogScope($data['logger'] ?? new NullSemanticLogger());
         $this->purger = $data['purger'];
         $this->identityFactory = $data['identityFactory'];
         $this->cacheTags = $data['cacheTags'];

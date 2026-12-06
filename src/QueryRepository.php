@@ -11,13 +11,10 @@ use BEAR\QueryRepository\Log\Context\ManualPurgeResultContext;
 use BEAR\QueryRepository\Log\Context\ManualStoreContext;
 use BEAR\QueryRepository\Log\Context\ManualStoreResultContext;
 use BEAR\QueryRepository\Log\Context\PurgeContext;
-use BEAR\QueryRepository\Log\TopLevelAwareInterface;
 use BEAR\RepositoryModule\Annotation\Cacheable;
-use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\RepositoryModule\Annotation\HttpCache;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\ResourceObject;
-use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use ReflectionClass;
 use Throwable;
@@ -35,8 +32,7 @@ use function time;
 final readonly class QueryRepository implements QueryRepositoryInterface
 {
     public function __construct(
-        #[CacheLog]
-        private SemanticLoggerInterface $logger,
+        private CacheLogScope $log,
         private HeaderSetter $headerSetter,
         private ResourceStorageInterface $storage,
         private Expiry $expiry,
@@ -54,21 +50,7 @@ final readonly class QueryRepository implements QueryRepositoryInterface
     #[Override]
     public function put(ResourceObject $ro)
     {
-        // A top-level put is a direct (non-AOP) cache write: root it in a manual_store
-        // scope so it stands out from a write the framework drove, and so its outcome has
-        // a close to ride on. A put nested inside a request GET or a write command keeps
-        // emitting its save events under that scope, unchanged.
-        if ($this->logger instanceof TopLevelAwareInterface && $this->logger->isTopLevel()) {
-            $openId = $this->logger->open(new ManualStoreContext((string) $ro->uri));
-            $stored = false;
-            try {
-                return $stored = $this->doPut($ro);
-            } finally {
-                $this->logger->close(new ManualStoreResultContext($stored), $openId);
-            }
-        }
-
-        return $this->doPut($ro);
+        return $this->log->manual(new ManualStoreContext((string) $ro->uri), ManualStoreResultContext::class, fn (): bool => $this->doPut($ro));
     }
 
     private function doPut(ResourceObject $ro): bool
@@ -88,9 +70,9 @@ final readonly class QueryRepository implements QueryRepositoryInterface
             $ro->toString();
         }
 
-        $ttl = $this->lifetime($ro, $cacheable);
-
-        $storability = $this->storability($ro, $cacheable, $ttl);
+        $policy = $cacheable instanceof Cacheable ? $this->cachePolicy($ro, $cacheable) : null;
+        $ttl = $policy->resolvedTtl ?? 0;
+        $storability = $this->storability($ro, $policy);
         if ($storability === Storability::Shared) {
             // Every body this store keeps must serialize: a refusal surfaces here, before the
             // cleanup below can purge the entry and its dependents for a write that cannot happen
@@ -99,7 +81,7 @@ final readonly class QueryRepository implements QueryRepositoryInterface
 
         $ofRendering = $storesView || $storability !== Storability::Shared ? [] : $this->renderValue($ro, $httpCache);
         try {
-            $this->headerSetter->entry($ro, $storability, $this->clientCacheControl($cacheable, $ttl), $httpCache);
+            $this->headerSetter->entry($ro, $storability, $this->clientCacheControl($policy), $httpCache);
             if (! $this->replacedEntry->entry($ro, $storability)) {
                 return false;
             }
@@ -112,14 +94,14 @@ final readonly class QueryRepository implements QueryRepositoryInterface
         }
     }
 
-    private function storability(ResourceObject $ro, Cacheable|null $cacheable, int $ttl): Storability
+    private function storability(ResourceObject $ro, CachePolicyContext|null $policy): Storability
     {
         $storability = $this->declaredCacheControl->storability($ro);
-        if ($storability === Storability::Shared && $cacheable instanceof Cacheable && $cacheable->expiryAt !== '' && $ttl === 0) {
-            return Storability::Expired;
+        if ($policy === null || $storability !== Storability::Shared) {
+            return $storability;
         }
 
-        return $storability;
+        return $policy->expiryAt !== null && $policy->resolvedTtl === 0 ? Storability::Expired : Storability::Shared;
     }
 
     /**
@@ -155,49 +137,30 @@ final readonly class QueryRepository implements QueryRepositoryInterface
         return $ofRendering;
     }
 
-    /** The seconds a #[Cacheable] entry lives, recorded with the declaration that decided them */
-    private function lifetime(ResourceObject $ro, Cacheable|null $cacheable): int
-    {
-        $ttl = $this->getExpiryTime($ro, $cacheable);
-        if ($cacheable instanceof Cacheable) {
-            $this->logger->event($this->cachePolicy($ro, $cacheable, $ttl));
-        }
-
-        return $ttl;
-    }
-
     /**
      * An entry without a lifetime lives until a write invalidates it: max-age=0 makes a browser
      * revalidate it, while an s-maxage still governs a shared cache
      */
-    private function clientCacheControl(Cacheable|null $cacheable, int $ttl): string|null
+    private function clientCacheControl(CachePolicyContext|null $policy): string|null
     {
-        if ($cacheable instanceof Cacheable && $cacheable->expiryAt === '' && $cacheable->expirySecond === 0 && $cacheable->expiry === 'never') {
-            return 'max-age=0';
-        }
-
-        return $this->headerSetter->maxAge($ttl);
+        return $policy?->expiry === 'never' ? 'max-age=0' : $this->headerSetter->maxAge($policy->resolvedTtl ?? 0);
     }
 
     /**
-     * The declaration that decided the lifetime, as declared.
-     *
-     * The precedence is the one {@see self::getExpiryTime()} applies: an expiry field in the body
-     * wins, then an explicit second count, then the preset. Only the winner is recorded, so a
-     * reader never has to re-derive which of the three was in force.
+     * The declaration that decides the lifetime and the seconds it resolves to, recorded: an expiry field in the body
+     * wins, then an explicit second count, then the preset
      */
-    private function cachePolicy(ResourceObject $ro, Cacheable $cacheable, int $ttl): CachePolicyContext
+    private function cachePolicy(ResourceObject $ro, Cacheable $cacheable): CachePolicyContext
     {
-        $uri = (string) $ro->uri;
-        if ($cacheable->expiryAt !== '') {
-            return new CachePolicyContext($uri, null, null, $cacheable->expiryAt, $ttl);
-        }
+        [$expiry, $expirySecond, $expiryAt, $seconds] = match (true) {
+            $cacheable->expiryAt !== '' => [null, null, $cacheable->expiryAt, $this->getExpiryAtSec($ro, $cacheable)],
+            $cacheable->expirySecond !== 0 => [null, $cacheable->expirySecond, null, $cacheable->expirySecond],
+            default => [$cacheable->expiry, null, null, $this->expiry->getTime($cacheable->expiry)],
+        };
+        $policy = new CachePolicyContext((string) $ro->uri, $expiry, $expirySecond, $expiryAt, max(0, $seconds));
+        $this->log->event($policy);
 
-        if ($cacheable->expirySecond !== 0) {
-            return new CachePolicyContext($uri, null, $cacheable->expirySecond, null, $ttl);
-        }
-
-        return new CachePolicyContext($uri, $cacheable->expiry, null, null, $ttl);
+        return $policy;
     }
 
     /**
@@ -226,22 +189,12 @@ final readonly class QueryRepository implements QueryRepositoryInterface
     {
         $tags = $this->cacheTags->forUri($uri)->toArray();
 
-        // A top-level purge is an application-initiated (manual) cache bust: wrap it in a
-        // manual_purge scope so it stands out from automatic invalidation. A purge nested
-        // inside a request GET or a write command stays an ordinary purge event there.
-        if ($this->logger instanceof TopLevelAwareInterface && $this->logger->isTopLevel()) {
-            $openId = $this->logger->open(new ManualPurgeContext((string) $uri));
-            $purged = false;
-            try {
-                return $purged = $this->storage->invalidateTags($tags);
-            } finally {
-                $this->logger->close(new ManualPurgeResultContext($purged), $openId);
-            }
-        }
-
-        $this->logger->event(new PurgeContext((string) $uri));
-
-        return $this->storage->invalidateTags($tags);
+        return $this->log->manual(
+            new ManualPurgeContext((string) $uri),
+            ManualPurgeResultContext::class,
+            fn (): bool => $this->storage->invalidateTags($tags),
+            new PurgeContext((string) $uri),
+        );
     }
 
     private function getCacheableAnnotation(ResourceObject $ro): Cacheable|null
@@ -249,17 +202,6 @@ final readonly class QueryRepository implements QueryRepositoryInterface
         $attributes = (new ReflectionClass($ro))->getAttributes(Cacheable::class);
 
         return isset($attributes[0]) ? $attributes[0]->newInstance() : null;
-    }
-
-    private function getExpiryTime(ResourceObject $ro, Cacheable|null $cacheable = null): int
-    {
-        if ($cacheable === null) {
-            return 0;
-        }
-
-        $seconds = $cacheable->expiryAt !== '' ? $this->getExpiryAtSec($ro, $cacheable) : ($cacheable->expirySecond ?: $this->expiry->getTime($cacheable->expiry));
-
-        return max(0, $seconds);
     }
 
     private function getExpiryAtSec(ResourceObject $ro, Cacheable $cacheable): int

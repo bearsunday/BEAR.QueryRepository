@@ -29,31 +29,22 @@ final readonly class ReplacedEntry
     /** @return bool whether the value or view write may store */
     public function entry(ResourceObject $ro, Storability $storability): bool
     {
-        if ($this->storage->get($ro->uri) !== null) {
-            $this->drop($ro);
-        }
-
-        return $this->mayStore($ro, $storability);
+        return $this->replace($ro, $storability, $this->storage->get($ro->uri) !== null);
     }
 
     /** @return bool whether the page or template write may store */
     public function page(ResourceObject $ro, Storability $storability): bool
     {
-        if ($this->storage->get($ro->uri) !== null || $this->storage->getDonut($ro->uri) !== null) {
-            $this->drop($ro);
+        return $this->replace($ro, $storability, $this->storage->get($ro->uri) !== null || $this->storage->getDonut($ro->uri) !== null);
+    }
+
+    private function replace(ResourceObject $ro, Storability $storability, bool $isOccupied): bool
+    {
+        if ($isOccupied) {
+            $this->logger->event(new PreWriteCleanupContext((string) $ro->uri));
+            $this->storage->invalidateTags([($this->uriTag)($ro->uri)]);
         }
 
-        return $this->mayStore($ro, $storability);
-    }
-
-    private function drop(ResourceObject $ro): void
-    {
-        $this->logger->event(new PreWriteCleanupContext((string) $ro->uri));
-        $this->storage->invalidateTags([($this->uriTag)($ro->uri)]);
-    }
-
-    private function mayStore(ResourceObject $ro, Storability $storability): bool
-    {
         $reason = match ($storability) {
             Storability::Shared => null,
             Storability::Unstorable => 'unstorable',

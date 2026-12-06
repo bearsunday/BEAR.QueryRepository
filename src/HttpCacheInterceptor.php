@@ -41,7 +41,7 @@ final readonly class HttpCacheInterceptor implements MethodInterceptor
         $ro = $invocation->proceed();
         assert($ro instanceof ResourceObject);
         if ($cacheControl !== null && ($ro->code === 200 || $cacheControl instanceof NoHttpCache)) {
-            $ro->headers[Header::findKey($ro->headers, Header::CACHE_CONTROL) ?? Header::CACHE_CONTROL] = (string) $cacheControl;
+            $ro->headers[Header::keyOf($ro->headers, Header::CACHE_CONTROL)] = (string) $cacheControl;
         }
 
         return $ro;

@@ -29,6 +29,10 @@ use const PREG_SET_ORDER;
  */
 final readonly class UriTemplates
 {
+    /** An RFC 6570 expression: its operator, then its variable list */
+    private const EXPRESSION = '/\{([+#.\/;?&]?)([^}]+)\}/';
+    private const MODIFIER = '/(\*|:\d+)$/';
+
     public function __construct(
         private UriTagInterface $uriTag,
     ) {
@@ -108,11 +112,11 @@ final readonly class UriTemplates
     /** @return list<string> the RFC 6570 variable names in the template */
     public function variables(string $template): array
     {
-        preg_match_all('/\{[+#.\/;?&]?([^}]+)\}/', $template, $matches);
+        preg_match_all(self::EXPRESSION, $template, $matches);
         $variables = [];
-        foreach ($matches[1] as $expression) {
+        foreach ($matches[2] as $expression) {
             foreach (explode(',', $expression) as $spec) {
-                $variables[] = (string) preg_replace('/(\*|:\d+)$/', '', $spec);
+                $variables[] = (string) preg_replace(self::MODIFIER, '', $spec);
             }
         }
 
@@ -122,7 +126,7 @@ final readonly class UriTemplates
     /** @return list<string> the query variables a list is given to one element at a time (`{?id*}`, `?id={ids*}`) */
     public function explodedQueryNames(string $template): array
     {
-        preg_match_all('/\{([+#.\/;?&]?)([^}]+)\}/', $template, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        preg_match_all(self::EXPRESSION, $template, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $queryStart = strpos($template, '?');
         $names = [];
         foreach ($matches as $match) {

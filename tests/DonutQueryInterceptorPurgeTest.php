@@ -114,7 +114,7 @@ class DonutQueryInterceptorPurgeTest extends TestCase
         // conditional request into a full 200 for content it already holds.
         $this->assertSame($etag, $ro2->headers[Header::ETAG]);
         $this->assertTrue(
-            (new HttpCache(new ConditionalRequest($this->storage, new NullSemanticLogger(), new CacheFailure(new NullSemanticLogger()), new ConditionalResponse())))->isNotModified([Header::HTTP_IF_NONE_MATCH => $etag]),
+            (new HttpCache(new ConditionalRequest($this->storage, new CacheLogScope(new NullSemanticLogger()), new CacheFailure(new NullSemanticLogger()), new ConditionalResponse())))->isNotModified([Header::HTTP_IF_NONE_MATCH => $etag]),
             'the pre-refresh validator still matches the stored ETag (304)',
         );
     }
