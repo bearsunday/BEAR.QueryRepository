@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\MarshallerProvider;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\Injector;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\CommandQuery;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\ResourceObject;
 use BEAR\Resource\Uri;

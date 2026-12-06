@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\CacheDependencyCollector;
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
+use BEAR\QueryRepository\Internal\Dependencies;
+use BEAR\QueryRepository\Internal\DonutTemplate;
+use BEAR\QueryRepository\Internal\GlobalServerContext;
+use BEAR\QueryRepository\Internal\ResourceDonut;
+use BEAR\QueryRepository\Internal\TagSet;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;

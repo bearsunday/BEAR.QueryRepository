@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\HeaderSetter;
+use BEAR\QueryRepository\Internal\Storability;
 use FakeVendor\HelloWorld\Resource\Page\None;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Interceptor\CommandInterceptor;
+use BEAR\QueryRepository\Interceptor\DonutCacheInterceptor;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\Resource\Code;
 use BEAR\Resource\ResourceInterface;

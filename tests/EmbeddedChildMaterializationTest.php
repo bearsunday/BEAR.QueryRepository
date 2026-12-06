@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\ResourceBodyEvaluator;
 use BEAR\Resource\AbstractRequest;
 use BEAR\Resource\RequestInterface;
 use BEAR\Resource\ResourceInterface;

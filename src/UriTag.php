@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\Uri;
 use Override;

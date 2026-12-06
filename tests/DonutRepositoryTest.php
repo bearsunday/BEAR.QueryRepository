@@ -7,6 +7,13 @@ namespace BEAR\QueryRepository;
 use ArrayObject;
 use BEAR\QueryRepository\Cdn\AkamaiCacheControlHeaderSetter;
 use BEAR\QueryRepository\Cdn\FastlyCacheControlHeaderSetter;
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
+use BEAR\QueryRepository\Internal\CdnCacheControlHeaderSetter;
+use BEAR\QueryRepository\Internal\DonutTemplate;
+use BEAR\QueryRepository\Internal\GlobalServerContext;
+use BEAR\QueryRepository\Internal\HeaderSetter;
+use BEAR\QueryRepository\Internal\QueryRepository;
+use BEAR\QueryRepository\Internal\ResourceDonut;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\AbstractRequest;
@@ -852,7 +859,7 @@ class DonutRepositoryTest extends TestCase
         $setters = [];
         // Two explicit globs, not GLOB_BRACE: a brace pattern that does not expand returns
         // fewer files without an error, which would silently skip the Cdn/ half.
-        foreach (['' => '/src/*.php', 'Cdn\\' => '/src/Cdn/*.php'] as $prefix => $pattern) {
+        foreach (['' => '/src/*.php', 'Internal\\' => '/src/Internal/*.php', 'Cdn\\' => '/src/Cdn/*.php'] as $prefix => $pattern) {
             foreach ((array) glob(dirname(__DIR__) . $pattern) as $file) {
                 $class = 'BEAR\QueryRepository\\' . $prefix . basename((string) $file, '.php');
                 if (class_exists($class) && is_subclass_of($class, CdnCacheControlHeaderSetterInterface::class)) {

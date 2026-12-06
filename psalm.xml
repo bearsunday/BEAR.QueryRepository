@@ -17,7 +17,7 @@
     <issueHandlers>
         <UndefinedClass>
             <errorLevel type="suppress">
-                <file name="src/RedisDsnProvider.php" />
+                <file name="src/Internal/RedisDsnProvider.php" />
             </errorLevel>
         </UndefinedClass>
         <!-- Koriym\SemanticLogger\AbstractContext declares TYPE/SCHEMA_URL = '' (untyped), which Psalm
