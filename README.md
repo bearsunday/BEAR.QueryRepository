@@ -20,6 +20,7 @@ A cache attribute declares the response shared with every visitor: put per-user 
 ## Documentation
 
 - Cache manual: [English](https://bearsunday.github.io/manuals/1.0/en/cache.html) / [日本語](https://bearsunday.github.io/manuals/1.0/ja/cache.html)
+- Upgrade Guide to 1.21 ([en](docs/upgrade-1.21.md) / [ja](docs/upgrade-1.21.ja.md)): migration checklist, behaviour changes, and adopting 1.21 features
 - Reading the Log ([en](docs/reading-the-log.md) / [ja](docs/reading-the-log.ja.md)): every word the log can contain, and how to read a session
 - Why the Log Records Everything ([en](docs/why-the-log-records-everything.md) / [ja](docs/why-the-log-records-everything.ja.md)): the design rationale, the cost measurements, and why recording is off by default
 - What the Log Proves ([en](docs/what-the-log-proves.md) / [ja](docs/what-the-log-proves.ja.md)): the questions the log answers, and its declared boundaries
