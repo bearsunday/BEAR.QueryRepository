@@ -16,6 +16,7 @@ use BEAR\QueryRepository\Log\Context\PutSkippedContext;
 use BEAR\QueryRepository\Log\Context\RefreshDonutContext;
 use BEAR\QueryRepository\Log\Context\SaveDonutContext;
 use BEAR\QueryRepository\QueryRepositoryInterface;
+use BEAR\QueryRepository\ResourceDonut;
 use BEAR\QueryRepository\ResourceState;
 use BEAR\QueryRepository\ResourceStorageInterface;
 use BEAR\Resource\ResourceInterface;

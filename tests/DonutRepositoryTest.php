@@ -13,7 +13,6 @@ use BEAR\QueryRepository\Internal\DonutTemplate;
 use BEAR\QueryRepository\Internal\GlobalServerContext;
 use BEAR\QueryRepository\Internal\HeaderSetter;
 use BEAR\QueryRepository\Internal\QueryRepository;
-use BEAR\QueryRepository\Internal\ResourceDonut;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\AbstractRequest;

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace BEAR\QueryRepository;
 
 use BEAR\QueryRepository\Internal\DonutRenderer;
-use BEAR\QueryRepository\Internal\ResourceDonut;
 use PHPUnit\Framework\TestCase;
 
 use function sprintf;

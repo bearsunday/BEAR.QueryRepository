@@ -10,7 +10,6 @@ use BEAR\QueryRepository\Internal\Dependencies;
 use BEAR\QueryRepository\Internal\DonutRenderer;
 use BEAR\QueryRepository\Internal\DonutRequest;
 use BEAR\QueryRepository\Internal\GlobalServerContext;
-use BEAR\QueryRepository\Internal\ResourceDonut;
 use BEAR\QueryRepository\Internal\TagSet;
 use BEAR\Resource\AbstractRequest;
 use BEAR\Resource\AbstractUri;

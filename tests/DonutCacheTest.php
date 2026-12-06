@@ -9,7 +9,6 @@ use BEAR\QueryRepository\Internal\CacheIdentityFactory;
 use BEAR\QueryRepository\Internal\Dependencies;
 use BEAR\QueryRepository\Internal\DonutTemplate;
 use BEAR\QueryRepository\Internal\GlobalServerContext;
-use BEAR\QueryRepository\Internal\ResourceDonut;
 use BEAR\QueryRepository\Internal\TagSet;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\ResourceInterface;

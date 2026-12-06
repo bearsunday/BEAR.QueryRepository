@@ -15,6 +15,7 @@ use BEAR\QueryRepository\Log\Context\SaveValueContext;
 use BEAR\QueryRepository\Log\Context\SaveViewContext;
 use BEAR\QueryRepository\NullPurger;
 use BEAR\QueryRepository\PurgerInterface;
+use BEAR\QueryRepository\ResourceDonut;
 use BEAR\QueryRepository\ResourceState;
 use BEAR\QueryRepository\ResourceStorageInterface;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;

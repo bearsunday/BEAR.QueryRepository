@@ -14,7 +14,6 @@ use BEAR\QueryRepository\Internal\DonutRenderer;
 use BEAR\QueryRepository\Internal\EntityTags;
 use BEAR\QueryRepository\Internal\GlobalServerContext;
 use BEAR\QueryRepository\Internal\ResourceBodyEvaluator;
-use BEAR\QueryRepository\Internal\ResourceDonut;
 use BEAR\QueryRepository\Internal\ResourceStorage;
 use BEAR\QueryRepository\Internal\TagSet;
 use BEAR\QueryRepository\Log\Context\InvalidateContext;

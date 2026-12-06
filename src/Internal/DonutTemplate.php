@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Internal;
 
+use BEAR\QueryRepository\ResourceDonut;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use Override;

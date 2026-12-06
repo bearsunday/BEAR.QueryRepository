@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
-namespace BEAR\QueryRepository\Internal;
+namespace BEAR\QueryRepository;
 
 use ArrayAccess;
-use BEAR\QueryRepository\DonutRendererInterface;
 use BEAR\QueryRepository\Exception\CacheStoreException;
-use BEAR\QueryRepository\Header;
+use BEAR\QueryRepository\Internal\Dependencies;
+use BEAR\QueryRepository\Internal\DonutBody;
+use BEAR\QueryRepository\Internal\DonutCompositionInterface;
+use BEAR\QueryRepository\Internal\DonutRequest;
+use BEAR\QueryRepository\Internal\DonutTemplate;
+use BEAR\QueryRepository\Internal\TagSet;
 use BEAR\Resource\AbstractRequest;
 use BEAR\Resource\Request;
 use BEAR\Resource\ResourceInterface;

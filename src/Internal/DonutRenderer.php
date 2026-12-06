@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\QueryRepository\Internal;
 
 use BEAR\QueryRepository\DonutRendererInterface;
+use BEAR\QueryRepository\ResourceDonut;
 use Override;
 
 use function strtr;
