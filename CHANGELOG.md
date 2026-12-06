@@ -8,40 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `#[PurgeAll]` on a write method invalidates the application key of `AppSurrogateKeyModule` after a response below 400, on the server and at the CDN, and is recorded in the `command` log scope. Without `AppSurrogateKeyModule` the write throws `AppSurrogateKeyNotBound` before it runs.
+
+## [1.21.0] - 2026-12-06
+
+### Added
 - `StoragePdoModule($dsnEnv, $usernameEnv, $passwordEnv, $options, $defaultLifetime, $marshallingOptions)` backed by Symfony 8.2's `PdoTagAwareAdapter`: reads are a single primary-key `SELECT`, invalidations physically delete rows via `cache_tags`, credentials are read from environment variables at runtime via `Ray\Di\EnvProvider`, and `$defaultLifetime` defaults to 8,640,000 seconds (100 days; pass `0` explicitly for no expiry). Schedule periodic `prune()` calls to reclaim orphaned `cache_tags` rows. An unreachable PDO store degrades cached GETs and throws `CacheStoreException` on direct writes.
 - `StorageRedisEnvModule($dsnEnv, $options, $defaultLifetime, $marshallingOptions)`: same Redis pool setup as `StorageRedisDsnModule`, but resolves the DSN from an environment variable at runtime via `Ray\Di\EnvProvider` so credentials are never compiled into DI bindings. Unlike `StoragePdoModule`, `$defaultLifetime` `0` or below still uses 8,640,000 seconds so every Redis key stays evictable.
 - `StorageMemcachedEnvModule($serversEnv)`: same Memcached pool setup as `StorageMemcachedModule`, resolving the server list from an environment variable at runtime via `Ray\Di\EnvProvider`.
-- `#[PurgeAll]` on a write method invalidates the application key of `AppSurrogateKeyModule` after a response below 400, on the server and at the CDN, and is recorded in the `command` log scope. Without `AppSurrogateKeyModule` the write throws `AppSurrogateKeyNotBound` before it runs.
-
-### Deprecated
-- `StorageRedisDsnModule`: use `StorageRedisEnvModule` so DSN credentials are read from the environment at runtime instead of being bound with `toInstance()`.
-- `StorageMemcachedModule`: use `StorageMemcachedEnvModule` so server addresses are read from the environment at runtime instead of being bound with `toInstance()`.
-
-### Changed
-- Requires `ray/di` 2.25 or later (`EnvProvider`).
-- When `save()` returns `false` on a native tag-aware adapter (such as `PdoTagAwareAdapter`), `ResourceStorage` removes the key with `deleteItem()` so a partial write cannot leave an untagged entry behind.
-- **Behaviour change**: `StorageRedisDsnModule` compresses stored values with deflate when `$marshallingOptions` is empty; pass `['enabled' => false]` to store them uncompressed. The package now requires `ext-zlib`.
-- **Behaviour change**: `StorageRedisDsnModule` connects to Redis on first use, so building the application, as a compile does, needs no Redis, and a store that is down is logged as `pool_error` per request instead of failing the boot. Pass `['lazy' => false]` to connect when the pool is built. The package now requires `symfony/cache` 6.4.12 or later: earlier lazy connections fail to load with ext-redis 6.3.
-- **Behaviour change**: `StorageRedisDsnModule` saves every key, tags included, with a lifetime, on a `TagAwareAdapter` over a `RedisAdapter`: Redis frees each key by expiry or eviction, no `prune()` is needed, and reading an entry takes two round trips to Redis. Set `maxmemory` with `maxmemory-policy volatile-lru` or `allkeys-lru`.
-- **Behaviour change**: binding `AdapterInterface`-`ResourceObjectPool`, in a test context for example, no longer replaces the Memcached store of `StorageMemcachedModule`; bind `TagAwareAdapterInterface`-`ResourceObjectPool` instead.
-
-### Fixed
-- `pool_error` names the key of every failed read the adapter reports, several keys joined by `, `, with control characters percent-encoded.
-- `StorageMemcachedModule` stores resources in Memcached under `ProdQueryRepositoryModule`, which BEAR.Package's `prod` context installs; unless the module was overridden in the application's prod module, they went to the local cache (APCu or files) of each server.
-- On a concurrent runtime (RoadRunner, a Swoole coroutine) the log modules record nothing; a second logger and one restored from a compiled application recorded sessions that nothing flushed.
-- `ResourceDonut::create()` puts the embedded requests back in `$ro->body` once a `#[CacheableResponse]` or `#[DonutCache]` page is rendered; a page stored as a template kept the internal `DonutRequest` wrappers there, which hid its holes from a later `putStatic()`/`putDonut()` of that page.
-- A direct `ResourceStorage::invalidateTags()` opens its `manual_invalidate` scope before it invalidates the pool and purges the CDN: a `pool_error` logged meanwhile is inside the scope that names the tags, and a pool that throws closes it as `failed`.
-- A write whose resource holds `$code` as a string, such as `'500'`, closes its `command` scope with the integer code; it threw a `TypeError`.
-
-## [Unreleased]
-
-### Added
 - `#[Link(rel: 'collection', href: ...)]` on a row's `onGet()` names the list it belongs to: a write to the row purges the list's URI and the variants that differ only in default-valued parameters, so the list needs no `#[DependsOn]` for its rows. A path-only href (`/posts`) takes the context scheme (`#[ContextScheme]`).
 - The `purge_skipped` log entry (fields `uri`, the write's URI without its query, and `reason`, `unmatched_query`), recorded when a write on a resource without a cache attribute cannot address its own key because its query lacks a required `onGet()` parameter.
 - `AppSurrogateKeyModule($key)` adds the key to every entry this package stores and, as the first key, to the `Surrogate-Key` of each response it stores or writes as a donut, so invalidating the key on the server and at the CDN clears the whole application; a CDN that ignores the keys past a length limit (Fastly: 16,384 bytes) still reads it. Install it before or after `QueryRepositoryModule`.
 - `#[DependsOn(uri: ..., key: ...)]`: `key` names the rows in the body `onGet()` returns, so `#[DependsOn(uri: 'app://self/article?id={id}', key: 'articles')]` with `$this->body['articles'] = [['id' => 1, ...], ['id' => 2, ...]]` depends on `?id=1` and `?id=2`; a row that lacks the variable is skipped, an empty list names no URI, a variable no row holds is read from the body's top level, then from the arguments, and rows that hold none of the template's variables throw `DependsOnNotExpandable`. A body or row list that can be read only once, such as a `Generator`, is left in the body as an `ArrayIterator` with every row, under the keys it yielded unless a key repeats, as with `yield from`, which leaves a list.
 
 ### Changed
+- Requires `ray/di` 2.25 or later (`EnvProvider`).
+- When `save()` returns `false` or throws on a native tag-aware adapter (such as `PdoTagAwareAdapter`), `ResourceStorage` attempts `deleteItem()` so a partial write does not leave an untagged entry behind.
 - `ResourceDonut`, `ResourceBodyEvaluator` and `RefreshAnnotatedCommand` are `@internal`: depend on the interfaces they implement and the modules that bind them. `RefreshAnnotatedCommand`'s constructor and `ResourceDonut::create()`/`refresh()` take new arguments, so code that builds them with `new` has to take them from the injector instead.
 - `ResourceStorageInterface::saveDonut()` now returns `bool` (whether the template entry was saved) instead of `void`; custom `ResourceStorageInterface` implementations must return `bool`.
 - `HttpCache` and `CliHttpCache` take only the `ConditionalRequest` they answer with, and `UriTag`, `EtagSetter` and `Log\Session` require their dependency. Code that builds them with `new` has to pass it, or take them from the injector.
@@ -61,8 +43,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Behaviour change**: when the GET that rebuilds a stored write's entry makes a write whose query cannot address its own key, a POST logs `cache_error` and answers, and a PUT, PATCH or DELETE throws `UnmatchedQuery` after every purge has run.
 - **Behaviour change**: a write opens one `command` log scope, whose entry carries `method` and `annotations` only; a reader of the log that reads `source` has to drop it.
 - **Behaviour change**: `#[NoHttpCache]` sets `Cache-Control: private, no-store, no-cache, must-revalidate` on a response of any status, so a CDN does not store a redirect or a 404 it answers; it was set on a 200 only. `#[HttpCache]` still sets a 200 only.
+- **Behaviour change**: `StorageRedisDsnModule` compresses stored values with deflate when `$marshallingOptions` is empty; pass `['enabled' => false]` to store them uncompressed. The package now requires `ext-zlib`.
+- **Behaviour change**: `StorageRedisDsnModule` connects to Redis on first use, so building the application, as a compile does, needs no Redis, and a store that is down is logged as `pool_error` per request instead of failing the boot. Pass `['lazy' => false]` to connect when the pool is built. The package now requires `symfony/cache` 6.4.12 or later: earlier lazy connections fail to load with ext-redis 6.3.
+- **Behaviour change**: `StorageRedisDsnModule` saves every key, tags included, with a lifetime, on a `TagAwareAdapter` over a `RedisAdapter`: Redis frees each key by expiry or eviction, no `prune()` is needed, and reading an entry takes two round trips to Redis. Set `maxmemory` with `maxmemory-policy volatile-lru` or `allkeys-lru`.
+- **Behaviour change**: binding `AdapterInterface`-`ResourceObjectPool`, in a test context for example, no longer replaces the Memcached store of `StorageMemcachedModule`; bind `TagAwareAdapterInterface`-`ResourceObjectPool` instead.
 
 ### Deprecated
+- `StorageRedisDsnModule`: use `StorageRedisEnvModule` so DSN credentials are read from the environment at runtime instead of being bound with `toInstance()`.
+- `StorageMemcachedModule`: use `StorageMemcachedEnvModule` so server addresses are read from the environment at runtime instead of being bound with `toInstance()`.
 - `ResourceStorageInterface::hasEtag()`: call `validatedEntry()`. A storage of your own still has to implement it.
 - `#[EtagPool]`: nothing reads the qualifier. Remove a binding of your own.
 
@@ -98,6 +86,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A write whose purge fails, such as a CDN purge, still runs its other purges and its reads of its own URI and its `#[Refresh]` URIs, then throws the first failure as `CacheStoreException`; it stopped at the first failure and left the other entries stale in the local pool. To report such a write as done while the CDN is down, bind a `PurgerInterface` of your own that records the failure instead of throwing.
 - `StorageMemcachedModule` keeps the entries of each `CacheVersionModule` version apart, so a deploy with a new version no longer serves the entries the previous one stored. The version must not contain any of `{}()/\@:`.
 - `StorageMemcachedModule` serves the resources it stored in earlier requests; they all missed. It talks to Memcached over the binary protocol, so the server and any proxy in front of it must accept that protocol.
+- `StorageMemcachedModule` stores resources in Memcached under `ProdQueryRepositoryModule`, which BEAR.Package's `prod` context installs; unless the module was overridden in the application's prod module, they went to the local cache (APCu or files) of each server. Before upgrading, check that each server can reach Memcached and that Memcached has room for these resources.
+- `pool_error` names the key of every failed read the adapter reports, several keys joined by `, `, with control characters percent-encoded.
+- On a concurrent runtime (RoadRunner, a Swoole coroutine) the log modules record nothing; a second logger and one restored from a compiled application recorded sessions that nothing flushed.
+- `ResourceDonut::create()` puts the embedded requests back in `$ro->body` once a `#[CacheableResponse]` or `#[DonutCache]` page is rendered; a page stored as a template kept the internal `DonutRequest` wrappers there, which hid its holes from a later `putStatic()`/`putDonut()` of that page.
+- A direct `ResourceStorage::invalidateTags()` opens its `manual_invalidate` scope before it invalidates the pool and purges the CDN: a `pool_error` logged meanwhile is inside the scope that names the tags, and a pool that throws closes it as `failed`.
+- A write whose resource holds `$code` as a string, such as `'500'`, closes its `command` scope with the integer code; it threw a `TypeError`.
 
 ## [1.20.2] - 2026-11-13
 
