@@ -141,6 +141,12 @@ $this->install(new StorageMemcachedEnvModule('MEMCACHED_SERVERS'));
 $this->install(new StoragePdoModule('CACHE_PDO_DSN', 'CACHE_PDO_USER', 'CACHE_PDO_PASS'));
 ```
 
+運用上の注意点：
+
+- **`StoragePdoModule` の `$usernameEnv` / `$passwordEnv`**：`null` 以外の環境変数名を渡すと、実行時にその変数が必須になります（未設定だとコンパイル時ではなく実行時に `EnvNotFound`）。SQLite やパスワード不要構成では `null` を渡してください。
+- **コンパイル済み DI でのドライバ選択と値変更**：DSN やパスワードの**値**は生成スクリプトに埋め込まれず実行時に差し替え可能ですが、`ProdModule` 内で `getenv()` を見て `StoragePdoModule` と `StorageRedisEnvModule` を分岐している場合、どのモジュールを使うかは**コンパイル時**に固定されます。ドライバを切り替える際は `var/tmp/` を削除して再コンパイルしてください。
+- **到達不能時の挙動差と PDO DDL**：`PdoTagAwareAdapter` は初回アクセス時に `cache_items` / `cache_tags` テーブルを遅延作成する（権限付与または事前作成が必要）ほか、定期的な `prune()` 実行が必要です。到達不能時、PDO は GET を縮退（`cache_error` + `E_USER_WARNING`）しつつ直接書き込み・`invalidateTags()` で `CacheStoreException` を投げますが、Redis は `invalidateTags()` でも例外を投げず `pool_error` を記録して `false` を返します。
+
 ### 4.2 アプリ全体の一括無効化（`AppSurrogateKeyModule` + `#[PurgeAll]`）
 
 サイト全体の設定変更などでアプリ全体のキャッシュを一括パージしたい場合に使います：
@@ -174,6 +180,8 @@ public function onGet(int $id): static
 #[DependsOn(uri: 'app://self/article?id={id}', key: 'articles')]
 public function onGet(): static
 ```
+
+- 補足：`#[Link(rel: 'collection', ...)]` は HAL の `_links` にも出力されます。リンク監査・ALPS 検証を回しているプロジェクトでは `rel="collection"` を許可対象として扱ってください。
 
 ---
 

@@ -143,6 +143,12 @@ $this->install(new StorageMemcachedEnvModule('MEMCACHED_SERVERS'));
 $this->install(new StoragePdoModule('CACHE_PDO_DSN', 'CACHE_PDO_USER', 'CACHE_PDO_PASS'));
 ```
 
+Operational notes for the env-var storage modules:
+
+- **Optional `$usernameEnv` / `$passwordEnv` in `StoragePdoModule`**: passing a non-null env var name makes `EnvProvider` require that variable at runtime (`EnvNotFound` if unset; not caught at compile time). Pass `null` when the DSN needs no separate user/password (e.g. SQLite or embedded credentials).
+- **Compiled DI driver selection vs. runtime values**: credential values are read at runtime and never embedded in compiled scripts, but if your `ProdModule` branches on `getenv()` to choose between `StoragePdoModule` and `StorageRedisEnvModule`, that **module choice** is fixed at compile time (`var/tmp/`). Clear `var/tmp/` and recompile when switching storage drivers.
+- **Unreachable store behaviour & PDO DDL**: `PdoTagAwareAdapter` creates `cache_items` / `cache_tags` lazily on first use (ensure the DB user has `CREATE TABLE` permission or pre-create them) and needs periodic `prune()`. When unreachable, `StoragePdoModule` degrades GETs (`cache_error` + `E_USER_WARNING`) and throws `CacheStoreException` on direct writes / `invalidateTags()`, whereas `StorageRedisEnvModule` logs `pool_error` and returns `false` on `invalidateTags()`.
+
 ### 4.2 Application-wide invalidation (`AppSurrogateKeyModule` + `#[PurgeAll]`)
 
 Tag every stored entry and CDN `Surrogate-Key` with a single application key, and invalidate it declaratively on global-settings writes:
@@ -176,6 +182,8 @@ public function onGet(int $id): static
 #[DependsOn(uri: 'app://self/article?id={id}', key: 'articles')]
 public function onGet(): static
 ```
+
+- Note: `#[Link(rel: 'collection', ...)]` is also rendered in HAL `_links`; if your project runs link/ALPS audits over HAL responses, classify `rel="collection"` accordingly.
 
 ---
 
