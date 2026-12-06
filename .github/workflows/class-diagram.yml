@@ -1,0 +1,60 @@
+name: Class Diagram
+
+on:
+  push:
+    paths:
+      - 'src/**'
+      - '.github/workflows/class-diagram.yml'
+  pull_request:
+    paths:
+      - 'src/**'
+      - '.github/workflows/class-diagram.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  class-diagram:
+    name: Generate class and package diagrams
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare output directory
+        run: mkdir -p build
+
+      - name: Generate class diagram (overview)
+        uses: smeghead/php-class-diagram-gh-action@v0
+        with:
+          target-path: src
+          output-path: build/class-diagram.svg
+          target-repo: ${{ github.repository }}
+          target-branch: ${{ github.head_ref || github.ref_name }}
+          options: --disable-class-properties --disable-class-methods --disable-class-name-summary
+
+      - name: Generate package diagram
+        uses: smeghead/php-class-diagram-gh-action@v0
+        with:
+          target-path: src
+          output-path: build/package-diagram.svg
+          target-repo: ${{ github.repository }}
+          target-branch: ${{ github.head_ref || github.ref_name }}
+          options: --package-diagram
+
+      - name: Generate class diagram (public API)
+        uses: smeghead/php-class-diagram-gh-action@v0
+        with:
+          target-path: src
+          output-path: build/class-diagram-detail.svg
+          target-repo: ${{ github.repository }}
+          target-branch: ${{ github.head_ref || github.ref_name }}
+          options: --hide-private
+
+      - name: Upload diagrams
+        uses: actions/upload-artifact@v4
+        with:
+          name: class-diagram
+          path: build/*.svg
+          retention-days: 14
