@@ -15,6 +15,9 @@ final class Header
     public const CACHE_CONTROL = 'Cache-Control';
     public const AGE = 'Age';
     public const LAST_MODIFIED = 'Last-Modified';
+    public const SURROGATE_CONTROL = 'Surrogate-Control';
+    public const AKAMAI_CACHE_CONTROL = 'Akamai-Cache-Control';
+    public const EDGE_CACHE_TAG = 'Edge-Cache-Tag';
 
     /**
      * RFC 7231 date format for HTTP headers
@@ -40,5 +43,15 @@ final class Header
         }
 
         return null;
+    }
+
+    /**
+     * The key a header is written under: the one it already has, whatever its casing, or the canonical name
+     *
+     * @param array<string, string> $headers
+     */
+    public static function keyOf(array $headers, string $canonical): string
+    {
+        return self::findKey($headers, $canonical) ?? $canonical;
     }
 }

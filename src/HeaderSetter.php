@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
-use BEAR\QueryRepository\Cdn\AkamaiCacheControlHeaderSetter;
-use BEAR\QueryRepository\Cdn\FastlyCacheControlHeaderSetter;
 use BEAR\RepositoryModule\Annotation\HttpCache;
 use BEAR\Resource\ResourceObject;
 
@@ -21,8 +19,8 @@ final readonly class HeaderSetter
     /** The headers that give a CDN a lifetime; a CDN given one ignores Cache-Control (RFC 9213 §2.2) */
     public const CDN_LIFETIME_HEADERS = [
         Header::CDN_CACHE_CONTROL,
-        FastlyCacheControlHeaderSetter::CDN_CACHE_CONTROL_HEADER,
-        AkamaiCacheControlHeaderSetter::CDN_CACHE_CONTROL_HEADER,
+        Header::SURROGATE_CONTROL,
+        Header::AKAMAI_CACHE_CONTROL,
     ];
 
     /**
@@ -37,7 +35,7 @@ final readonly class HeaderSetter
     /** The headers a CDN indexes responses under for key-based purging */
     public const CDN_KEY_HEADERS = [
         Header::SURROGATE_KEY,
-        AkamaiCacheControlHeaderSetter::PURGE_KEYS,
+        Header::EDGE_CACHE_TAG,
     ];
 
     /**
@@ -58,15 +56,14 @@ final readonly class HeaderSetter
      */
     public function entry(ResourceObject $ro, Storability $storability, string|null $cacheControl, HttpCache|null $httpCache): void
     {
-        if ($storability === Storability::Shared) {
+        if (! $this->strip($ro, $storability)) {
             $this->setClientHeaders($ro, $cacheControl, null, $httpCache);
 
             return;
         }
 
-        $this->strip($ro);
         if ($storability === Storability::Expired) {
-            $ro->headers[Header::findKey($ro->headers, Header::CACHE_CONTROL) ?? Header::CACHE_CONTROL] = 'no-store';
+            $ro->headers[Header::keyOf($ro->headers, Header::CACHE_CONTROL)] = 'no-store';
         }
     }
 
@@ -85,15 +82,13 @@ final readonly class HeaderSetter
     public function page(ResourceObject $ro, Storability $storability, int|null $sMaxAge, string|null $declaredCacheControl, int|null $lastModified): TagSet
     {
         $surrogateKeys = TagSet::ofHeaders($ro->headers);
-        if ($storability !== Storability::Shared) {
-            $this->strip($ro);
-
+        if ($this->strip($ro, $storability)) {
             return $surrogateKeys;
         }
 
         $this->shareLifetime($ro, $sMaxAge);
         if ($declaredCacheControl !== null && $ro->code === 200) {
-            $ro->headers[Header::findKey($ro->headers, Header::CACHE_CONTROL) ?? Header::CACHE_CONTROL] = $declaredCacheControl;
+            $ro->headers[Header::keyOf($ro->headers, Header::CACHE_CONTROL)] = $declaredCacheControl;
         }
 
         $this->setClientHeaders($ro, self::REVALIDATE, $lastModified, null);
@@ -104,9 +99,7 @@ final readonly class HeaderSetter
     /** Strip the CDN-facing headers from a response that is not stored */
     public function template(ResourceObject $ro, Storability $storability): void
     {
-        if ($storability !== Storability::Shared) {
-            $this->strip($ro);
-        }
+        $this->strip($ro, $storability);
     }
 
     /** The max-age directive for a lifetime, none when there is no lifetime to give */
@@ -130,9 +123,18 @@ final readonly class HeaderSetter
         }
     }
 
-    /** Its own private/no-store Cache-Control is left as it is */
-    private function strip(ResourceObject $ro): void
+    /**
+     * Strip the CDN-facing headers unless the response is stored shared; its own private/no-store Cache-Control is
+     * left as it is
+     *
+     * @return bool whether they were stripped
+     */
+    private function strip(ResourceObject $ro, Storability $storability): bool
     {
+        if ($storability === Storability::Shared) {
+            return false;
+        }
+
         foreach (self::CDN_FACING_HEADERS as $canonical) {
             foreach (array_keys($ro->headers) as $name) {
                 if (strtolower($name) === strtolower($canonical)) {
@@ -140,23 +142,24 @@ final readonly class HeaderSetter
                 }
             }
         }
+
+        return true;
     }
 
     private function addCacheControl(ResourceObject $ro, string $directive): void
     {
-        $name = Header::findKey($ro->headers, Header::CACHE_CONTROL);
+        $name = Header::keyOf($ro->headers, Header::CACHE_CONTROL);
+        $declared = trim($ro->headers[$name] ?? '');
         // An #[HttpCache] with only an etag declares an empty Cache-Control
-        if ($name === null || trim($ro->headers[$name]) === '') {
-            $ro->headers[$name ?? Header::CACHE_CONTROL] = $directive;
+        if ($declared === '') {
+            $ro->headers[$name] = $directive;
 
             return;
         }
 
         // A lifetime already there stands
-        if (str_contains(strtolower($ro->headers[$name]), 'max-age')) {
-            return;
+        if (! str_contains(strtolower($declared), 'max-age')) {
+            $ro->headers[$name] .= ', ' . $directive;
         }
-
-        $ro->headers[$name] .= ', ' . $directive;
     }
 }
