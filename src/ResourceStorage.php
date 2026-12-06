@@ -99,8 +99,7 @@ final class ResourceStorage implements ResourceStorageInterface
     #[Override]
     public function get(AbstractUri $uri): ResourceState|null
     {
-        $item = $this->guard(fn () => $this->roPool->getItem($this->getUriKey($uri, self::KEY_RO)));
-        $state = $item->get();
+        $state = $this->read($this->getUriKey($uri, self::KEY_RO));
         assert($state instanceof ResourceState || $state === null);
 
         return $state;
@@ -109,9 +108,7 @@ final class ResourceStorage implements ResourceStorageInterface
     #[Override]
     public function getDonut(AbstractUri $uri): ResourceDonut|null
     {
-        $key = $this->getUriKey($uri, self::KEY_DONUT);
-        $item = $this->guard(fn () => $this->roPool->getItem($key));
-        $donut = $item->get();
+        $donut = $this->read($this->getUriKey($uri, self::KEY_DONUT));
         assert($donut instanceof ResourceDonut || $donut === null);
 
         return $donut;
@@ -131,8 +128,7 @@ final class ResourceStorage implements ResourceStorageInterface
                 continue;
             }
 
-            $key = $this->identityFactory->storageKey($entryLocator, self::KEY_RO);
-            $state = $this->guard(fn () => $this->roPool->getItem($key))->get();
+            $state = $this->read($this->identityFactory->storageKey($entryLocator, self::KEY_RO));
             assert($state instanceof ResourceState || $state === null);
             if (in_array($state?->headers[Header::ETAG] ?? null, ['"' . $opaqueTag . '"', 'W/"' . $opaqueTag . '"'], true)) {
                 return $state;
@@ -338,6 +334,11 @@ final class ResourceStorage implements ResourceStorageInterface
             $this->roPool->deleteItem($key);
         } catch (Throwable) {
         }
+    }
+
+    private function read(string $key): mixed
+    {
+        return $this->guard(fn () => $this->roPool->getItem($key))->get();
     }
 
     private function nonNegative(int|null $ttl): int|null

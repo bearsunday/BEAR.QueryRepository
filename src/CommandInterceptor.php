@@ -72,10 +72,13 @@ final readonly class CommandInterceptor implements MethodInterceptor
         $stored = $this->isStored($invocation);
         $getQuery = $sent === null ? null : $this->getQuery($invocation, $sent, $stored);
         $targets = $this->command->declared($invocation, $ro);
-        $own = $sent === null || $getQuery === null ? [] : $this->commandQuery->ownUris($sent, $getQuery);
-        $failure = $this->purge([...$own, ...$targets->purge]);
-        if ($stored && $sent !== null && $getQuery !== null) {
-            $this->rebuild($invocation, $sent, $getQuery);
+        if ($sent === null || $getQuery === null) {
+            $failure = $this->purge($targets->purge);
+        } else {
+            $failure = $this->purge([...$this->commandQuery->ownUris($sent, $getQuery), ...$targets->purge]);
+            if ($stored) {
+                $this->rebuild($invocation, $sent, $getQuery);
+            }
         }
 
         $this->command->refresh($targets->refresh);

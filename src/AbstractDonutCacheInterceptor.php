@@ -85,9 +85,14 @@ abstract class AbstractDonutCacheInterceptor implements MethodInterceptor
 
     private function handleProceedResult(ResourceObject $ro): ResourceObject
     {
-        if (isset($ro->headers[Header::ETAG]) || $ro->code >= Code::BAD_REQUEST) {
-            $hasEtag = isset($ro->headers[Header::ETAG]);
-            $this->logger->event(new PutSkippedContext((string) $ro->uri, $hasEtag ? 'etag-present' : 'error-code', $hasEtag ? null : $ro->code));
+        if (isset($ro->headers[Header::ETAG])) {
+            $this->logger->event(new PutSkippedContext((string) $ro->uri, 'etag-present'));
+
+            return $ro;
+        }
+
+        if ($ro->code >= Code::BAD_REQUEST) {
+            $this->logger->event(new PutSkippedContext((string) $ro->uri, 'error-code', $ro->code));
 
             return $ro;
         }
