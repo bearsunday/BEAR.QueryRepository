@@ -23,9 +23,9 @@ use function method_exists;
 
 /**
  * After a write that answers below 400: purges the resource's own key, every URI its #[Purge]/#[Refresh] name and each
- * #[Link(rel: 'collection')] of its onGet(), then reads its own URI again where the write stores it, then each #[Refresh] URI.
- * A purge that fails with CacheStoreException does not stop the rest: the first failure is thrown once every read has run, or
- * an exception from one of those reads in its place.
+ * #[Link(rel: 'collection')] of its onGet(), then the application key for #[PurgeAll], then reads its own URI again where the
+ * write stores it, then each #[Refresh] URI. A purge that fails with CacheStoreException does not stop the rest: the first
+ * failure is thrown once every read has run, or an exception from one of those reads in its place.
  *
  * @see https://bearsunday.github.io/manuals/1.0/en/cache.html#tag-based-cache-invalidation
  * @internal
@@ -42,6 +42,7 @@ final readonly class CommandInterceptor implements MethodInterceptor
         private RefreshTemplateValidator $refreshTemplateValidator,
         private CommandScope $scope,
         private CacheableClassMatcher $cacheableClass,
+        private PurgeAllCommand $purgeAll,
     ) {
     }
 
@@ -49,6 +50,7 @@ final readonly class CommandInterceptor implements MethodInterceptor
     public function invoke(MethodInvocation $invocation): ResourceObject
     {
         ($this->refreshTemplateValidator)($invocation);
+        $this->purgeAll->validate($invocation);
         // The key is the URI the write was sent to, whatever the handler does to its own or returns; the return gives
         // the code
         $target = $invocation->getThis();
@@ -74,6 +76,12 @@ final readonly class CommandInterceptor implements MethodInterceptor
         $targets = $this->command->declared($invocation, $ro);
         $own = $sent === null || $getQuery === null ? [] : $this->commandQuery->ownUris($sent, $getQuery);
         $failure = $this->purge([...$own, ...$targets->purge]);
+        try {
+            ($this->purgeAll)($invocation);
+        } catch (CacheStoreException $e) {
+            $failure ??= $e;
+        }
+
         if ($stored && $sent !== null && $getQuery !== null) {
             $this->rebuild($invocation, $sent, $getQuery);
         }
