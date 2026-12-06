@@ -37,17 +37,17 @@ Use `1.x-dev` (not `dev-1.x`), then run `composer update bear/query-repository -
 
 ## 2. Configure Shared Storage via Environment Variables
 
-`StorageRedisDsnModule` and `StorageMemcachedModule` are deprecated because they compile credentials into DI scripts. Install one of the runtime env-var modules in your `ProdModule` instead:
+`StorageRedisDsnModule` and `StorageMemcachedModule` are deprecated because they compile credentials into DI scripts. Override the default storage binding with one of the runtime env-var modules in your `ProdModule` (use `override()` whenever `QueryRepositoryModule` is already installed in the same module, since Ray.Di `install()` is first-wins):
 
 ```php
 // Redis: reads getenv('REDIS_DSN') lazily at runtime
-$this->install(new StorageRedisEnvModule('REDIS_DSN'));
+$this->override(new StorageRedisEnvModule('REDIS_DSN'));
 
 // Memcached: reads getenv('MEMCACHED_SERVERS') at runtime (e.g. "host1:11211,host2:11211")
-$this->install(new StorageMemcachedEnvModule('MEMCACHED_SERVERS'));
+$this->override(new StorageMemcachedEnvModule('MEMCACHED_SERVERS'));
 
 // PDO (requires symfony/cache ^8.2): single-SELECT reads, physical tag deletion
-$this->install(new StoragePdoModule('CACHE_PDO_DSN', 'CACHE_PDO_USER', 'CACHE_PDO_PASS'));
+$this->override(new StoragePdoModule('CACHE_PDO_DSN', 'CACHE_PDO_USER', 'CACHE_PDO_PASS'));
 ```
 
 Key points:
@@ -63,7 +63,7 @@ Key points:
 
 ### 3.1 `#[Embed]` — child-to-parent dependency
 
-Any embedded child that runs while building a cached parent automatically propagates its URI and group tags to the parent (even if the child itself has no cache attribute). Purging the child invalidates the parent:
+An embedded child that runs while building a cached parent and returns a non-null body (or an `ETag` / `Surrogate-Key` header) automatically propagates its URI and group tags to the parent, even if the child itself has no cache attribute, so purging the child invalidates the parent. A 200 child with a `null` body and neither `ETag` nor `Surrogate-Key` is skipped (`dependency_skipped` in the cache log) and does not invalidate the parent:
 
 ```php
 #[Cacheable(expirySecond: 30)]
@@ -80,7 +80,7 @@ class Product extends ResourceObject
 
 ### 3.2 `#[Link(rel: 'collection', href: ...)]` — row write auto-purges its list
 
-Place `#[Link(rel: 'collection', href: ...)]` on a resource's `onGet()`. Any write (`onPut`, `onPost`, `onPatch`, `onDelete`) on that resource automatically purges the collection URI and its query variants — no `#[Purge]` needed on each write method:
+Place `#[Link(rel: 'collection', href: ...)]` on a resource's `onGet()`. Any write (`onPut`, `onPost`, `onPatch`, `onDelete`) on that resource automatically purges the collection URI and the query variants that differ only in defaulted `onGet()` arguments — no `#[Purge]` needed on each write method. A bare `href` does not purge variants keyed by a required `onGet()` parameter; include required parameters in the `href` template (e.g. `app://self/products{?tenantId}`) and supply them in the write request:
 
 ```php
 class AdminProduct extends ResourceObject
@@ -148,6 +148,7 @@ class BaseInfo extends ResourceObject
 ```
 
 - Calling a `#[PurgeAll]` method without `AppSurrogateKeyModule` throws `AppSurrogateKeyNotBound` before the write runs.
+- **First rollout**: entries stored *before* `AppSurrogateKeyModule` is deployed do not carry the application key and will survive `#[PurgeAll]` until they expire. Clear the server and CDN caches (or bump `CacheVersionModule`) on the initial deploy before relying on `#[PurgeAll]`.
 - Server-side invalidation runs automatically; CDN purging requires a bound `PurgerInterface` (e.g. `FastlyModule`), as the default `NullPurger` skips CDN calls.
 - Make sure resources carrying `#[Cacheable]`, `#[CacheableResponse]`, `#[NoHttpCache]`, `#[Purge]`, `#[PurgeAll]`, or `#[DependsOn]` are **not `final`** so Ray.Aop can weave them.
 - Never apply `#[Cacheable]` or `#[CacheableResponse]` to per-user, authenticated, or CSRF-bearing resources — mark those with `#[NoHttpCache]` instead.

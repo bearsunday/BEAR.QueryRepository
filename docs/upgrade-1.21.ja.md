@@ -37,17 +37,17 @@ composer require bear/query-repository:^1.21 --with-all-dependencies
 
 ## 2. 環境変数で共有ストレージを選ぶ
 
-`StorageRedisDsnModule` と `StorageMemcachedModule` は認証情報がコンパイル済み DI に埋め込まれるため非推奨になりました。`ProdModule` ではプロセス環境変数からランタイム解決するモジュールを install してください：
+`StorageRedisDsnModule` と `StorageMemcachedModule` は認証情報がコンパイル済み DI に埋め込まれるため非推奨になりました。`ProdModule` ではプロセス環境変数からランタイム解決するモジュールで既定のストレージ束縛を上書きしてください（Ray.Di の `install()` は先勝ちのため、`QueryRepositoryModule` と同一モジュールに書く場合は必ず `override()` を使います）：
 
 ```php
 // Redis: 実行時に getenv('REDIS_DSN') を遅延接続で読む
-$this->install(new StorageRedisEnvModule('REDIS_DSN'));
+$this->override(new StorageRedisEnvModule('REDIS_DSN'));
 
 // Memcached: 実行時に getenv('MEMCACHED_SERVERS') を読む（例: "host1:11211,host2:11211"）
-$this->install(new StorageMemcachedEnvModule('MEMCACHED_SERVERS'));
+$this->override(new StorageMemcachedEnvModule('MEMCACHED_SERVERS'));
 
 // PDO（symfony/cache ^8.2 必須）: 単一 SELECT 読み取り・物理タグ削除
-$this->install(new StoragePdoModule('CACHE_PDO_DSN', 'CACHE_PDO_USER', 'CACHE_PDO_PASS'));
+$this->override(new StoragePdoModule('CACHE_PDO_DSN', 'CACHE_PDO_USER', 'CACHE_PDO_PASS'));
 ```
 
 押さえておく点：
@@ -63,7 +63,7 @@ $this->install(new StoragePdoModule('CACHE_PDO_DSN', 'CACHE_PDO_USER', 'CACHE_PD
 
 ### 3.1 `#[Embed]` — 子から親への依存伝播
 
-キャッシュされた親リソースの構築中に実行された `#[Embed]` の子は、キャッシュ属性の有無にかかわらず自身の URI タグ・グループタグを親へ伝播します。子をパージすると親も無効化されます：
+キャッシュされた親リソースの構築中に実行された `#[Embed]` の子のうち、`body` が非 `null` または `ETag` / `Surrogate-Key` ヘッダを持つ子は、キャッシュ属性の有無にかかわらず自身の URI タグ・グループタグを親へ伝播し、子をパージすると親も無効化されます。`body` が `null` かつ `ETag`・`Surrogate-Key` のいずれもない 200 応答の子はスキップ（ログ上 `dependency_skipped`）され、親には伝播しません：
 
 ```php
 #[Cacheable(expirySecond: 30)]
@@ -80,7 +80,7 @@ class Product extends ResourceObject
 
 ### 3.2 `#[Link(rel: 'collection', href: ...)]` — 行の書き込みで一覧を自動パージ
 
-リソースの `onGet()` に `#[Link(rel: 'collection', href: ...)]` を付けると、そのリソースの書き込み（`onPut` / `onPost` / `onPatch` / `onDelete`）時に一覧 URI とクエリバリエーションが自動パージされます（各書き込みメソッドに `#[Purge]` を書く必要はありません）：
+リソースの `onGet()` に `#[Link(rel: 'collection', href: ...)]` を付けると、そのリソースの書き込み（`onPut` / `onPost` / `onPatch` / `onDelete`）時に一覧 URI と、デフォルト値付き `onGet()` 引数だけが異なるクエリバリエーションが自動パージされます（各書き込みメソッドに `#[Purge]` を書く必要はありません）。必須 `onGet()` 引数でキーが分かれる一覧には素の `href` は届かないため、`href` テンプレートに必須引数を含めて（例：`app://self/products{?tenantId}`）書き込みリクエスト側からも渡してください：
 
 ```php
 class AdminProduct extends ResourceObject
@@ -148,6 +148,7 @@ class BaseInfo extends ResourceObject
 ```
 
 - `AppSurrogateKeyModule` 未インストール時は、書き込み実行前に `AppSurrogateKeyNotBound` を投げます。
+- **初回導入時の注意**：`AppSurrogateKeyModule` を導入する前に保存済みのエントリにはアプリキーが付いていないため、`#[PurgeAll]` では消えません。初回デプロイ時にサーバ・CDN キャッシュをクリアする（または `CacheVersionModule` のバージョンを上げる）ことで古いエントリを分離してください。
 - サーバ側キャッシュは自動無効化されますが、CDN パージには `PurgerInterface` の束縛（`FastlyModule` 等）が必要です（デフォルトの `NullPurger` は CDN パージをスキップします）。
 - `#[Cacheable]` / `#[CacheableResponse]` / `#[NoHttpCache]` / `#[Purge]` / `#[PurgeAll]` / `#[DependsOn]` を付けるリソースクラスは、Ray.Aop が織れるよう **`final` を付けないでください**。
 - ユーザー別・認証済み・CSRF トークンを含むリソースには絶対に `#[Cacheable]` / `#[CacheableResponse]` を付けず、`#[NoHttpCache]` を付けてください。
