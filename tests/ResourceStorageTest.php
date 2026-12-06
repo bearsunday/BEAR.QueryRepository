@@ -98,7 +98,7 @@ class ResourceStorageTest extends TestCase
         // write throws - which the interceptor turns into a warning, so the cache silently never
         // fills while the responses stay correct.
         $serializable = new ResourceStorage(
-            new NullSemanticLogger(),
+            new CacheLogScope(new NullSemanticLogger()),
             new NullPurger(),
             $this->injector->getInstance(CacheIdentityFactory::class),
             new FakeArrayPoolProvider(),

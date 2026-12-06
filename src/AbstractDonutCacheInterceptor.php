@@ -4,22 +4,16 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
-use BEAR\QueryRepository\Log\Context\CacheHitContext;
-use BEAR\QueryRepository\Log\Context\CacheMissContext;
 use BEAR\QueryRepository\Log\Context\GetContext;
 use BEAR\QueryRepository\Log\Context\PutSkippedContext;
-use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\Resource\Code;
 use BEAR\Resource\ResourceObject;
-use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use Ray\Aop\MethodInterceptor;
 use Ray\Aop\MethodInvocation;
 use Throwable;
 
 use function assert;
-use function hrtime;
-use function round;
 
 /** @internal */
 abstract class AbstractDonutCacheInterceptor implements MethodInterceptor
@@ -27,8 +21,7 @@ abstract class AbstractDonutCacheInterceptor implements MethodInterceptor
     public function __construct(
         private readonly DonutRepositoryInterface $donutRepository,
         private readonly CacheFailure $failure,
-        #[CacheLog]
-        private readonly SemanticLoggerInterface $logger,
+        private readonly CacheLogScope $log,
     ) {
     }
 
@@ -37,20 +30,12 @@ abstract class AbstractDonutCacheInterceptor implements MethodInterceptor
     {
         $ro = $invocation->getThis();
         assert($ro instanceof ResourceObject);
-        $openId = $this->logger->open(new GetContext((string) $ro->uri));
-        $start = (float) hrtime(true);
-        try {
+
+        return $this->log->read(new GetContext((string) $ro->uri), 'donut-view', function () use ($invocation, $ro): array {
             $cached = $this->fromCache($ro);
-            $answer = $cached ?? $this->render($invocation);
-        } catch (Throwable $e) {
-            $this->closeGet($openId, $start, hit: false);
 
-            throw $e;
-        }
-
-        $this->closeGet($openId, $start, hit: $cached !== null);
-
-        return $answer;
+            return [$cached ?? $this->render($invocation), $cached !== null];
+        });
     }
 
     /** @param MethodInvocation<object> $invocation */
@@ -61,15 +46,6 @@ abstract class AbstractDonutCacheInterceptor implements MethodInterceptor
 
         // The raw, un-rendered result must not reach the caller: a later cast could run an untracked hole
         return $this->handleProceedResult($fresh);
-    }
-
-    private function closeGet(string $openId, float $start, bool $hit): void
-    {
-        $durationMs = round(((float) hrtime(true) - $start) / 1e6, 3);
-        $this->logger->close(
-            $hit ? new CacheHitContext('donut-view', $durationMs) : new CacheMissContext('donut-view', $durationMs),
-            $openId,
-        );
     }
 
     private function fromCache(ResourceObject $ro): ResourceObject|null
@@ -86,13 +62,13 @@ abstract class AbstractDonutCacheInterceptor implements MethodInterceptor
     private function handleProceedResult(ResourceObject $ro): ResourceObject
     {
         if (isset($ro->headers[Header::ETAG])) {
-            $this->logger->event(new PutSkippedContext((string) $ro->uri, 'etag-present'));
+            $this->log->event(new PutSkippedContext((string) $ro->uri, 'etag-present'));
 
             return $ro;
         }
 
         if ($ro->code >= Code::BAD_REQUEST) {
-            $this->logger->event(new PutSkippedContext((string) $ro->uri, 'error-code', $ro->code));
+            $this->log->event(new PutSkippedContext((string) $ro->uri, 'error-code', $ro->code));
 
             return $ro;
         }

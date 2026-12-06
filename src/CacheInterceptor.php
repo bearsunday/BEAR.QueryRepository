@@ -4,22 +4,16 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
-use BEAR\QueryRepository\Log\Context\CacheHitContext;
-use BEAR\QueryRepository\Log\Context\CacheMissContext;
 use BEAR\QueryRepository\Log\Context\GetContext;
 use BEAR\QueryRepository\Log\Context\PurgeContext;
 use BEAR\QueryRepository\Log\Context\PutSkippedContext;
-use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\Resource\ResourceObject;
-use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use Ray\Aop\MethodInterceptor;
 use Ray\Aop\MethodInvocation;
 use Throwable;
 
 use function assert;
-use function hrtime;
-use function round;
 
 /**
  * Interceptor for TTL-based caching on CQRS queries with #[Cacheable]
@@ -37,8 +31,7 @@ final readonly class CacheInterceptor implements MethodInterceptor
         private CacheFailure $failure,
         private ResourceStorageInterface $storage,
         private UriTagInterface $uriTag,
-        #[CacheLog]
-        private SemanticLoggerInterface $logger,
+        private CacheLogScope $log,
     ) {
     }
 
@@ -47,19 +40,8 @@ final readonly class CacheInterceptor implements MethodInterceptor
     {
         $ro = $invocation->getThis();
         assert($ro instanceof ResourceObject);
-        $openId = $this->logger->open(new GetContext((string) $ro->uri));
-        $start = (float) hrtime(true);
-        try {
-            [$answer, $hit] = $this->answer($invocation, $ro);
-        } catch (Throwable $e) {
-            $this->closeGet($openId, $start, hit: false);
 
-            throw $e;
-        }
-
-        $this->closeGet($openId, $start, hit: $hit);
-
-        return $answer;
+        return $this->log->read(new GetContext((string) $ro->uri), 'resource', fn (): array => $this->answer($invocation, $ro));
     }
 
     /**
@@ -99,9 +81,9 @@ final readonly class CacheInterceptor implements MethodInterceptor
             if ($ro->code !== 200) {
                 // Record the actual non-200 code; without it the purge below reads
                 // as if a 203 and a 404 were the same thing.
-                $this->logger->event(new PutSkippedContext((string) $ro->uri, 'error-code', $ro->code));
+                $this->log->event(new PutSkippedContext((string) $ro->uri, 'error-code', $ro->code));
                 // Only this URI's own tag: purge() would also evict its query variants.
-                $this->logger->event(new PurgeContext((string) $ro->uri));
+                $this->log->event(new PurgeContext((string) $ro->uri));
                 $this->storage->invalidateTags([($this->uriTag)($ro->uri)]);
 
                 return $ro;
@@ -113,14 +95,5 @@ final readonly class CacheInterceptor implements MethodInterceptor
         }
 
         return $ro;
-    }
-
-    private function closeGet(string $openId, float $start, bool $hit): void
-    {
-        $durationMs = round(((float) hrtime(true) - $start) / 1e6, 3);
-        $this->logger->close(
-            $hit ? new CacheHitContext('resource', $durationMs) : new CacheMissContext('resource', $durationMs),
-            $openId,
-        );
     }
 }

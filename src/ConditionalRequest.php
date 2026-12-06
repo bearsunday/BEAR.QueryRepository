@@ -5,17 +5,11 @@ declare(strict_types=1);
 namespace BEAR\QueryRepository;
 
 use BEAR\QueryRepository\Exception\CacheStoreException;
-use BEAR\QueryRepository\Log\Context\CacheHitContext;
-use BEAR\QueryRepository\Log\Context\CacheMissContext;
 use BEAR\QueryRepository\Log\Context\ConditionalRequestContext;
-use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\Resource\AbstractUri;
 use BEAR\Sunday\Provide\Transfer\ConditionalResponseInterface;
-use Koriym\SemanticLogger\SemanticLoggerInterface;
 
-use function hrtime;
 use function is_string;
-use function round;
 
 /** @internal */
 final class ConditionalRequest
@@ -25,8 +19,7 @@ final class ConditionalRequest
 
     public function __construct(
         private readonly ResourceStorageInterface $storage,
-        #[CacheLog]
-        private readonly SemanticLoggerInterface $logger,
+        private readonly CacheLogScope $log,
         private readonly CacheFailure $failure,
         private readonly ConditionalResponseInterface $conditionalResponse,
     ) {
@@ -92,21 +85,17 @@ final class ConditionalRequest
             return false;
         }
 
-        // What answering without running the resource cost: this is the whole request on a hit.
-        $openId = $this->logger->open(new ConditionalRequestContext($ifNoneMatch));
-        $start = hrtime(true);
-        $hit = false;
         $failed = null;
-        try {
-            $hit = $this->validate($ifNoneMatch, $uri);
-        } catch (CacheStoreException $e) {
-            $failed = $e;
-            $this->failure->record($asked, 'read', $e);
-        } finally {
-            $durationMs = round((hrtime(true) - $start) / 1_000_000, 3);
-            $this->logger->close($hit ? new CacheHitContext('etag', $durationMs) : new CacheMissContext('etag', $durationMs), $openId);
-        }
+        $hit = $this->log->read(new ConditionalRequestContext($ifNoneMatch), 'etag', function () use ($ifNoneMatch, $uri, $asked, &$failed): array {
+            try {
+                $hit = $this->validate($ifNoneMatch, $uri);
+            } catch (CacheStoreException $e) {
+                $failed = $this->failure->record($asked, 'read', $e);
+                $hit = false;
+            }
 
+            return [$hit, $hit];
+        });
         if ($failed !== null) {
             $this->failure->warn($failed);
         }

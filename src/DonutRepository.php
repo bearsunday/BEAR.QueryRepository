@@ -13,11 +13,8 @@ use BEAR\QueryRepository\Log\Context\PutDonutContext;
 use BEAR\QueryRepository\Log\Context\PutSkippedContext;
 use BEAR\QueryRepository\Log\Context\RefreshDonutContext;
 use BEAR\QueryRepository\Log\Context\SaveDonutContext;
-use BEAR\QueryRepository\Log\TopLevelAwareInterface;
-use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
-use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use Ray\Di\Di\Set;
 use Ray\Di\ProviderInterface;
@@ -39,8 +36,7 @@ final readonly class DonutRepository implements DonutRepositoryInterface
         private HeaderSetter $headerSetter,
         private ResourceStorageInterface $resourceStorage,
         private ResourceInterface $resource,
-        #[CacheLog]
-        private SemanticLoggerInterface $logger,
+        private CacheLogScope $log,
         #[Set(DonutRendererInterface::class)]
         private ProviderInterface $rendererProvider,
         private DeclaredCacheControl $declaredCacheControl,
@@ -104,30 +100,11 @@ final readonly class DonutRepository implements DonutRepositoryInterface
         return $seconds === null ? null : max(0, $seconds);
     }
 
-    /**
-     * Run a donut write, rooting it in a manual_store scope only when top-level
-     *
-     * A direct (non-AOP) call roots its own scope so every event it emits nests under one
-     * scope instead of scattering at the session root; a nested call emits into the
-     * caller's scope instead. The close reports `stored` once the write completes.
-     */
     private function store(ResourceObject $ro, bool $isPage, int|null $ttl, int|null $sMaxAge): ResourceObject
     {
-        if (! $this->logger instanceof TopLevelAwareInterface || ! $this->logger->isTopLevel()) {
-            $this->write($ro, $isPage, $ttl, $sMaxAge);
+        $this->log->manual(new ManualStoreContext((string) $ro->uri), ManualStoreResultContext::class, fn (): bool => $this->write($ro, $isPage, $ttl, $sMaxAge));
 
-            return $ro;
-        }
-
-        $openId = $this->logger->open(new ManualStoreContext((string) $ro->uri));
-        $stored = false;
-        try {
-            $stored = $this->write($ro, $isPage, $ttl, $sMaxAge);
-
-            return $ro;
-        } finally {
-            $this->logger->close(new ManualStoreResultContext($stored), $openId);
-        }
+        return $ro;
     }
 
     /**
@@ -140,7 +117,7 @@ final readonly class DonutRepository implements DonutRepositoryInterface
     {
         $keys = $this->dependencyCollector->begin($this->cacheTags->own($ro));
         $this->dependencyCollector->materials($ro, $keys);
-        $this->logger->event(new PutDonutContext((string) $ro->uri, $ttl, $sMaxAge));
+        $this->log->event(new PutDonutContext((string) $ro->uri, $ttl, $sMaxAge));
         $templateTags = $this->cacheTags->tags($ro)->toArray();
         // A per-write renderer from the provider isolates hole views across requests and concurrent coroutines
         $renderer = $this->rendererProvider->get();
@@ -187,18 +164,18 @@ final readonly class DonutRepository implements DonutRepositoryInterface
     {
         $donut = $this->resourceStorage->getDonut($ro->uri);
         if (! $donut instanceof ResourceDonut) {
-            $this->logger->event(new CacheMissContext('donut'));
+            $this->log->event(new CacheMissContext('donut'));
 
             return null;
         }
 
-        $this->logger->event(new CacheHitContext('donut'));
-        $this->logger->event(new RefreshDonutContext((string) $ro->uri));
+        $this->log->event(new CacheHitContext('donut'));
+        $this->log->event(new RefreshDonutContext((string) $ro->uri));
         $donut->refresh($this->resource, $ro, $this->dependencyCollector->begin(new TagSet()));
         $this->cacheTags->tagHeader($ro);
         if (! $donut->isPage) {
             $this->logCdnHeaders($ro);
-            $this->logger->event(new PutSkippedContext((string) $ro->uri, 'not-cacheable'));
+            $this->log->event(new PutSkippedContext((string) $ro->uri, 'not-cacheable'));
 
             return $ro;
         }
@@ -240,7 +217,7 @@ final readonly class DonutRepository implements DonutRepositoryInterface
             }
         }
 
-        $this->logger->event(new CdnHeadersContext((string) $ro->uri, $headers, $surrogateKeys));
+        $this->log->event(new CdnHeadersContext((string) $ro->uri, $headers, $surrogateKeys));
     }
 
     /**
@@ -255,7 +232,7 @@ final readonly class DonutRepository implements DonutRepositoryInterface
         $remainingTtl = $donut->getRemainingStorageTtl();
         $storageTags = $donut->getStorageTags();
         if ($remainingTtl === 0) {
-            $this->logger->event(new SaveDonutContext((string) $ro->uri, $storageTags, 0, false));
+            $this->log->event(new SaveDonutContext((string) $ro->uri, $storageTags, 0, false));
 
             return;
         }

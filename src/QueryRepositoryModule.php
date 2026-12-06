@@ -71,6 +71,7 @@ final class QueryRepositoryModule extends AbstractModule
         $this->bind(ResourceBodyEvaluator::class);
         $this->bind(CommandScope::class);
         $this->bind(CacheFailure::class);
+        $this->bind(CacheLogScope::class);
         $this->bind(ResourceParamSources::class);
         $this->bind(DependsOnRows::class);
         $this->bind(DependsOnTemplates::class)->in(Scope::SINGLETON);

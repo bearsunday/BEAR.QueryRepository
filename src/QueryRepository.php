@@ -11,13 +11,10 @@ use BEAR\QueryRepository\Log\Context\ManualPurgeResultContext;
 use BEAR\QueryRepository\Log\Context\ManualStoreContext;
 use BEAR\QueryRepository\Log\Context\ManualStoreResultContext;
 use BEAR\QueryRepository\Log\Context\PurgeContext;
-use BEAR\QueryRepository\Log\TopLevelAwareInterface;
 use BEAR\RepositoryModule\Annotation\Cacheable;
-use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\RepositoryModule\Annotation\HttpCache;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\ResourceObject;
-use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use ReflectionClass;
 use Throwable;
@@ -35,8 +32,7 @@ use function time;
 final readonly class QueryRepository implements QueryRepositoryInterface
 {
     public function __construct(
-        #[CacheLog]
-        private SemanticLoggerInterface $logger,
+        private CacheLogScope $log,
         private HeaderSetter $headerSetter,
         private ResourceStorageInterface $storage,
         private Expiry $expiry,
@@ -54,21 +50,7 @@ final readonly class QueryRepository implements QueryRepositoryInterface
     #[Override]
     public function put(ResourceObject $ro)
     {
-        // A top-level put is a direct (non-AOP) cache write: root it in a manual_store
-        // scope so it stands out from a write the framework drove, and so its outcome has
-        // a close to ride on. A put nested inside a request GET or a write command keeps
-        // emitting its save events under that scope, unchanged.
-        if ($this->logger instanceof TopLevelAwareInterface && $this->logger->isTopLevel()) {
-            $openId = $this->logger->open(new ManualStoreContext((string) $ro->uri));
-            $stored = false;
-            try {
-                return $stored = $this->doPut($ro);
-            } finally {
-                $this->logger->close(new ManualStoreResultContext($stored), $openId);
-            }
-        }
-
-        return $this->doPut($ro);
+        return $this->log->manual(new ManualStoreContext((string) $ro->uri), ManualStoreResultContext::class, fn (): bool => $this->doPut($ro));
     }
 
     private function doPut(ResourceObject $ro): bool
@@ -160,7 +142,7 @@ final readonly class QueryRepository implements QueryRepositoryInterface
     {
         $ttl = $this->getExpiryTime($ro, $cacheable);
         if ($cacheable instanceof Cacheable) {
-            $this->logger->event($this->cachePolicy($ro, $cacheable, $ttl));
+            $this->log->event($this->cachePolicy($ro, $cacheable, $ttl));
         }
 
         return $ttl;
@@ -226,22 +208,12 @@ final readonly class QueryRepository implements QueryRepositoryInterface
     {
         $tags = $this->cacheTags->forUri($uri)->toArray();
 
-        // A top-level purge is an application-initiated (manual) cache bust: wrap it in a
-        // manual_purge scope so it stands out from automatic invalidation. A purge nested
-        // inside a request GET or a write command stays an ordinary purge event there.
-        if ($this->logger instanceof TopLevelAwareInterface && $this->logger->isTopLevel()) {
-            $openId = $this->logger->open(new ManualPurgeContext((string) $uri));
-            $purged = false;
-            try {
-                return $purged = $this->storage->invalidateTags($tags);
-            } finally {
-                $this->logger->close(new ManualPurgeResultContext($purged), $openId);
-            }
-        }
-
-        $this->logger->event(new PurgeContext((string) $uri));
-
-        return $this->storage->invalidateTags($tags);
+        return $this->log->manual(
+            new ManualPurgeContext((string) $uri),
+            ManualPurgeResultContext::class,
+            fn (): bool => $this->storage->invalidateTags($tags),
+            new PurgeContext((string) $uri),
+        );
     }
 
     private function getCacheableAnnotation(ResourceObject $ro): Cacheable|null

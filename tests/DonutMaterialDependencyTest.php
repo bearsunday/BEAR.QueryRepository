@@ -433,7 +433,7 @@ class DonutMaterialDependencyTest extends TestCase
                 $injector->getInstance(HeaderSetter::class),
                 $storage,
                 $resource,
-                $logger,
+                new CacheLogScope($logger),
                 /** @implements ProviderInterface<DonutRendererInterface> */
                 new class ($injector) implements ProviderInterface {
                     public function __construct(private readonly InjectorInterface $injector)
