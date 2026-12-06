@@ -90,6 +90,8 @@ B GET app://self/tag {"id":"c"} -> {"id":"c","version":1}
 === Cache Log Tree — B. #[Refresh] with a list ===
 command method=onPut annotations=[1 items]
 ├── method: onPut
+├── annotations[0].class: BEAR\RepositoryModule\Annotation\Refresh
+├── annotations[0].uri: app://self/tag{?id*}
 ├── purge uri=app://self/tag?id=a [event]
 │   └── uri: app://self/tag?id=a
 ├── invalidate tags=[_tag_id=a, grp-_tag_id=a] roPool=invalidated cdn=skipped durationMs=[volatile] [event]
@@ -154,6 +156,8 @@ C GET app://self/tag {"id":"a"} -> {"id":"a","version":3}
 === Cache Log Tree — C. #[Purge] with a list ===
 command method=onDelete annotations=[1 items]
 ├── method: onDelete
+├── annotations[0].class: BEAR\RepositoryModule\Annotation\Purge
+├── annotations[0].uri: app://self/tag{?id*}
 ├── purge uri=app://self/tag?id=a [event]
 │   └── uri: app://self/tag?id=a
 ├── invalidate tags=[_tag_id=a, grp-_tag_id=a] roPool=invalidated cdn=skipped durationMs=[volatile] [event]
@@ -193,6 +197,8 @@ D GET app://self/tag {"id":"c"} -> {"id":"c","version":1}
 === Cache Log Tree — D. #[Purge] with an empty list ===
 command method=onDelete annotations=[1 items]
 ├── method: onDelete
+├── annotations[0].class: BEAR\RepositoryModule\Annotation\Purge
+├── annotations[0].uri: app://self/tag{?id*}
 └── close command_result
     └── code: 200
 get uri=app://self/tag?id=c
@@ -237,6 +243,8 @@ get uri=app://self/tag?
     └── durationMs: [volatile]
 command method=onDelete annotations=[1 items]
 ├── method: onDelete
+├── annotations[0].class: BEAR\RepositoryModule\Annotation\Purge
+├── annotations[0].uri: app://self/tag{?id*}
 ├── purge uri=app://self/tag?id=x [event]
 │   └── uri: app://self/tag?id=x
 ├── invalidate tags=[_tag_id=x, grp-_tag_id=x] roPool=invalidated cdn=skipped durationMs=[volatile] [event]

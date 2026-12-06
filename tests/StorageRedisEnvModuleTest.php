@@ -39,8 +39,8 @@ use const GLOB_BRACE;
 #[RequiresPhpExtension('redis')]
 final class StorageRedisEnvModuleTest extends TestCase
 {
-    private const ENV_DSN = 'BQR_TEST_REDIS_DSN';
-    private const UNREACHABLE = 'redis://127.0.0.1:1';
+    private const string ENV_DSN = 'BQR_TEST_REDIS_DSN';
+    private const string UNREACHABLE = 'redis://127.0.0.1:1';
 
     private string|false $savedDsnEnv = false;
 

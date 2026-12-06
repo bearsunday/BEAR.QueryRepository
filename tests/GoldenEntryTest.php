@@ -29,8 +29,8 @@ use const PHP_EOL;
  */
 class GoldenEntryTest extends TestCase
 {
-    private const ETAG = '<etag>';
-    private const LAST_MODIFIED = '<last-modified>';
+    private const string ETAG = '<etag>';
+    private const string LAST_MODIFIED = '<last-modified>';
 
     protected function setUp(): void
     {

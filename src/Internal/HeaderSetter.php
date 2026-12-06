@@ -20,25 +20,25 @@ use function trim;
 final readonly class HeaderSetter
 {
     /** A CDN given one of these ignores Cache-Control (RFC 9213 §2.2) */
-    public const CDN_LIFETIME_HEADERS = [
+    public const array CDN_LIFETIME_HEADERS = [
         Header::CDN_CACHE_CONTROL,
         Header::SURROGATE_CONTROL,
         Header::AKAMAI_CACHE_CONTROL,
     ];
 
     /** The CDN-facing headers this package's setters write; a custom setter's other headers are not listed */
-    public const CDN_FACING_HEADERS = [
+    public const array CDN_FACING_HEADERS = [
         ...self::CDN_LIFETIME_HEADERS,
         ...self::CDN_KEY_HEADERS,
     ];
 
-    public const CDN_KEY_HEADERS = [
+    public const array CDN_KEY_HEADERS = [
         Header::SURROGATE_KEY,
         Header::EDGE_CACHE_TAG,
     ];
 
     /** Makes a browser revalidate rather than guess a lifetime from Last-Modified; a CDN follows its own lifetime */
-    private const REVALIDATE = 'max-age=0';
+    private const string REVALIDATE = 'max-age=0';
 
     public function __construct(
         private EtagSetterInterface $etagSetter,

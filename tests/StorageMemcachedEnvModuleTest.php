@@ -35,7 +35,7 @@ use const GLOB_BRACE;
 #[RequiresPhpExtension('memcached')]
 final class StorageMemcachedEnvModuleTest extends TestCase
 {
-    private const ENV_SERVERS = 'BQR_TEST_MEMCACHED_SERVERS';
+    private const string ENV_SERVERS = 'BQR_TEST_MEMCACHED_SERVERS';
 
     private string|false $savedServersEnv = false;
 

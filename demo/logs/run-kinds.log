@@ -96,9 +96,8 @@ E no ETag to revalidate with
 === Cache Log Tree — D-E. donut pages ===
 get uri=page://self/html/blog-posting
 ├── uri: page://self/html/blog-posting
-├── cache_miss layer=donut durationMs=[volatile] [event]
-│   ├── layer: donut
-│   └── durationMs: [volatile]
+├── cache_miss layer=donut [event]
+│   └── layer: donut
 ├── dependency_skipped parent=page://self/html/blog-posting child=page://self/html/comment reason=no_body [event]
 │   ├── parent: page://self/html/blog-posting
 │   ├── child: page://self/html/comment
@@ -121,8 +120,10 @@ get uri=page://self/html/blog-posting
 │   └── close cache_miss
 │       ├── layer: resource
 │       └── durationMs: [volatile]
-├── cdn_headers uri=page://self/html/blog-posting surrogateKeys=[blog-posting-page, _html_blog-posting_ +4 items] [event]
+├── cdn_headers uri=page://self/html/blog-posting headers=[CDN-Cache-Control, Surrogate-Key] surrogateKeys=[blog-posting-page, _html_blog-posting_ +4 items] [event]
 │   ├── uri: page://self/html/blog-posting
+│   ├── headers.CDN-Cache-Control: max-age=10, stale-while-revalidate=10
+│   ├── headers.Surrogate-Key: blog-posting-page _html_blog-posting_ grp-_html_blog-posting_ _html_comment_ grp-_html_comment_ comment01
 │   ├── surrogateKeys[0]: blog-posting-page
 │   ├── surrogateKeys[1]: _html_blog-posting_
 │   ├── surrogateKeys[2]: grp-_html_blog-posting_
@@ -159,9 +160,8 @@ conditional_request ifNoneMatch="cw163O0wMyXoI_w7r_S9gw.etag-3"
     └── durationMs: [volatile]
 get uri=page://self/html/blog-posting-donut
 ├── uri: page://self/html/blog-posting-donut
-├── cache_miss layer=donut durationMs=[volatile] [event]
-│   ├── layer: donut
-│   └── durationMs: [volatile]
+├── cache_miss layer=donut [event]
+│   └── layer: donut
 ├── dependency_skipped parent=page://self/html/blog-posting-donut child=page://self/html/comment reason=no_body [event]
 │   ├── parent: page://self/html/blog-posting-donut
 │   ├── child: page://self/html/comment
@@ -173,8 +173,9 @@ get uri=page://self/html/blog-posting-donut
 │   └── close cache_hit
 │       ├── layer: resource
 │       └── durationMs: [volatile]
-├── cdn_headers uri=page://self/html/blog-posting-donut surrogateKeys=[_html_blog-posting-donut_ +4 items] [event]
+├── cdn_headers uri=page://self/html/blog-posting-donut headers=[Surrogate-Key] surrogateKeys=[_html_blog-posting-donut_ +4 items] [event]
 │   ├── uri: page://self/html/blog-posting-donut
+│   ├── headers.Surrogate-Key: _html_blog-posting-donut_ grp-_html_blog-posting-donut_ _html_comment_ grp-_html_comment_ comment01
 │   ├── surrogateKeys[0]: _html_blog-posting-donut_
 │   ├── surrogateKeys[1]: grp-_html_blog-posting-donut_
 │   ├── surrogateKeys[2]: _html_comment_
@@ -190,9 +191,8 @@ get uri=page://self/html/blog-posting-donut
     └── durationMs: [volatile]
 get uri=page://self/html/blog-posting-donut
 ├── uri: page://self/html/blog-posting-donut
-├── cache_hit layer=donut durationMs=[volatile] [event]
-│   ├── layer: donut
-│   └── durationMs: [volatile]
+├── cache_hit layer=donut [event]
+│   └── layer: donut
 ├── refresh_donut uri=page://self/html/blog-posting-donut [event]
 │   └── uri: page://self/html/blog-posting-donut
 ├── get uri=page://self/html/comment
@@ -200,8 +200,9 @@ get uri=page://self/html/blog-posting-donut
 │   └── close cache_hit
 │       ├── layer: resource
 │       └── durationMs: [volatile]
-├── cdn_headers uri=page://self/html/blog-posting-donut surrogateKeys=[_html_blog-posting-donut_ +4 items] [event]
+├── cdn_headers uri=page://self/html/blog-posting-donut headers=[Surrogate-Key] surrogateKeys=[_html_blog-posting-donut_ +4 items] [event]
 │   ├── uri: page://self/html/blog-posting-donut
+│   ├── headers.Surrogate-Key: _html_blog-posting-donut_ grp-_html_blog-posting-donut_ _html_comment_ grp-_html_comment_ comment01
 │   ├── surrogateKeys[0]: _html_blog-posting-donut_
 │   ├── surrogateKeys[1]: grp-_html_blog-posting-donut_
 │   ├── surrogateKeys[2]: _html_comment_

@@ -9,10 +9,14 @@ use BEAR\QueryRepository\Log\Context\ManualPurgeContext;
 use BEAR\QueryRepository\Log\Context\ManualPurgeResultContext;
 use BEAR\QueryRepository\Log\Context\ManualStoreContext;
 use BEAR\QueryRepository\Log\Context\ManualStoreResultContext;
+use BEAR\QueryRepository\Log\TopLevelAwareInterface as DeprecatedTopLevelAwareInterface;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\ResourceInterface;
+use Koriym\SemanticLogger\AbstractContext;
+use Koriym\SemanticLogger\LogJson;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
+use Override;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\AbstractModule;
 use Ray\Di\Injector;
@@ -24,10 +28,10 @@ use function array_filter;
 use function array_values;
 
 /**
- * Manual-scope rooting is a TopLevelAwareInterface capability, not a TopLevelLogger privilege
+ * Manual-scope rooting is a TopLevelAwareInterface capability, not a SemanticLogger privilege
  *
  * A custom logger that implements TopLevelAwareInterface (but is not
- * TopLevelLogger) must have its top-level direct put()/purge()/invalidateTags()
+ * SemanticLogger) must have its top-level direct put()/purge()/invalidateTags()
  * rooted in manual scopes; without the capability those operations would be
  * recorded as bare root-level events, indistinguishable from framework-driven ones.
  */
@@ -89,6 +93,49 @@ class TopLevelAwareLoggerTest extends TestCase
         $this->storage->invalidateTags(['user_1']);
         $invalidateOpens = self::ofType($this->logger->opens, ManualInvalidateContext::class);
         $this->assertCount(1, $invalidateOpens);
+    }
+
+    public function testALoggerOfTheDeprecatedInterfaceIsRootedToo(): void
+    {
+        $logger = new class implements SemanticLoggerInterface, DeprecatedTopLevelAwareInterface {
+            /** @var list<AbstractContext> */
+            public array $opens = [];
+
+            #[Override]
+            public function isTopLevel(): bool
+            {
+                return true;
+            }
+
+            #[Override]
+            public function open(AbstractContext $context): string
+            {
+                $this->opens[] = $context;
+
+                return '1';
+            }
+
+            #[Override]
+            public function event(AbstractContext $context): void
+            {
+            }
+
+            #[Override]
+            public function close(AbstractContext $context, string $openId): void
+            {
+            }
+
+            /** {@inheritDoc} */
+            #[Override]
+            public function flush(array $links = []): LogJson
+            {
+                return new LogJson('', [], $links);
+            }
+        };
+
+        ResourceStorageTest::getResourceStorageInstance($logger)->invalidateTags(['user_1']);
+
+        $this->assertCount(1, self::ofType($logger->opens, ManualInvalidateContext::class));
     }
 
     public function testTopLevelDonutStoreReportsFailedWhenUnstorable(): void

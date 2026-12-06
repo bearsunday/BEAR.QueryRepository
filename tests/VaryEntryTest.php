@@ -20,9 +20,9 @@ use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
 /** Requests that differ in what X_VARY names share one pool: each has its own entry under the same URI */
 class VaryEntryTest extends TestCase
 {
-    private const USER = 'app://self/user?id=1';
-    private const JA = ['X_VARY' => 'lang', 'X_LANG' => 'ja'];
-    private const EN = ['X_VARY' => 'lang', 'X_LANG' => 'en'];
+    private const string USER = 'app://self/user?id=1';
+    private const array JA = ['X_VARY' => 'lang', 'X_LANG' => 'ja'];
+    private const array EN = ['X_VARY' => 'lang', 'X_LANG' => 'en'];
 
     private TagAwareAdapterInterface $pool;
 

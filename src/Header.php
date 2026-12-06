@@ -9,19 +9,19 @@ use function strtolower;
 
 final class Header
 {
-    public const SURROGATE_KEY = 'Surrogate-Key';
-    public const ETAG = 'ETag';
-    public const CDN_CACHE_CONTROL = 'CDN-Cache-Control';
-    public const CACHE_CONTROL = 'Cache-Control';
-    public const AGE = 'Age';
-    public const LAST_MODIFIED = 'Last-Modified';
-    public const SURROGATE_CONTROL = 'Surrogate-Control';
-    public const AKAMAI_CACHE_CONTROL = 'Akamai-Cache-Control';
-    public const EDGE_CACHE_TAG = 'Edge-Cache-Tag';
+    public const string SURROGATE_KEY = 'Surrogate-Key';
+    public const string ETAG = 'ETag';
+    public const string CDN_CACHE_CONTROL = 'CDN-Cache-Control';
+    public const string CACHE_CONTROL = 'Cache-Control';
+    public const string AGE = 'Age';
+    public const string LAST_MODIFIED = 'Last-Modified';
+    public const string SURROGATE_CONTROL = 'Surrogate-Control';
+    public const string AKAMAI_CACHE_CONTROL = 'Akamai-Cache-Control';
+    public const string EDGE_CACHE_TAG = 'Edge-Cache-Tag';
 
     /** @see https://www.rfc-editor.org/rfc/rfc7231#section-7.1.1.1 */
-    public const RFC7231 = 'D, d M Y H:i:s \G\M\T';
-    public const HTTP_IF_NONE_MATCH = 'HTTP_IF_NONE_MATCH';
+    public const string RFC7231 = 'D, d M Y H:i:s \G\M\T';
+    public const string HTTP_IF_NONE_MATCH = 'HTTP_IF_NONE_MATCH';
 
     /**
      * Finds a header's actual key regardless of casing (RFC 7230 §3.2)

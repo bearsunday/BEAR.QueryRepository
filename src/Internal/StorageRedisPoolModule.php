@@ -29,12 +29,12 @@ use Symfony\Component\Cache\Marshaller\MarshallerInterface;
 final class StorageRedisPoolModule extends AbstractModule
 {
     /** Every key needs a TTL: `volatile-*` eviction and a Redis without `maxmemory` free memory only through expiry */
-    private const UNSET_LIFETIME = 8_640_000;
-    private const TAG_LIFETIME = 31_536_000;
+    private const int UNSET_LIFETIME = 8_640_000;
+    private const int TAG_LIFETIME = 31_536_000;
 
     /** Own names: `ProdQueryRepositoryModule` binds `ResourceObjectPool` to the local cache */
-    private const ITEMS_POOL = 'redisItemsPool';
-    private const TAGS_POOL = 'redisTagsPool';
+    private const string ITEMS_POOL = 'redisItemsPool';
+    private const string TAGS_POOL = 'redisTagsPool';
 
     /**
      * @param array<string, bool|int|string|array<string, mixed>|null> $options            Redis DSN Options

@@ -40,7 +40,7 @@ use const PHP_EOL;
 /** A 304 says about caching what a 200 from the entry that validated the request would */
 class NotModifiedHeadersTest extends TestCase
 {
-    private const SHARED = 'app://self/cacheable-with-shared-lifetime';
+    private const string SHARED = 'app://self/cacheable-with-shared-lifetime';
 
     private ResourceStorage $storage;
     private Uri $uri;

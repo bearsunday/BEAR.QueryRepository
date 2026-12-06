@@ -31,10 +31,10 @@ use function is_string;
 
 class AppSurrogateKeyModuleTest extends TestCase
 {
-    public const KEY = 'app-key';
+    public const string KEY = 'app-key';
 
     /** #[Cacheable] (plain, #[DependsOn], over a part over an uncached child), #[CacheableResponse] (hole, material, uncached child) and #[DonutCache] */
-    private const PAGES = [
+    private const array PAGES = [
         'page://self/html/like',
         'app://self/rows/ca?channelId=c1',
         'page://self/html/cacheable-over-response-part-over-uncached-leaf',
@@ -43,7 +43,7 @@ class AppSurrogateKeyModuleTest extends TestCase
         'page://self/html/response-part-over-uncached-leaf',
         'page://self/html/blog-posting-donut',
     ];
-    private const SAVE_EVENTS = ['save_value', 'save_view', 'save_donut', 'save_donut_view'];
+    private const array SAVE_EVENTS = ['save_value', 'save_view', 'save_donut', 'save_donut_view'];
 
     private ResourceInterface $resource;
     private ResourceStorageInterface $storage;

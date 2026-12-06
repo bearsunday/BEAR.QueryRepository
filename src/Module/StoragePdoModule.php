@@ -31,14 +31,14 @@ use function max;
 final class StoragePdoModule extends AbstractModule
 {
     /** Finite so entries saved without a TTL stay eligible for prune() */
-    private const DEFAULT_LIFETIME = 8_640_000;
+    private const int DEFAULT_LIFETIME = 8_640_000;
 
-    private const DSN_BINDING = 'pdoDsn';
-    private const RAW_OPTIONS_BINDING = 'pdoRawOptions';
-    private const USERNAME_BINDING = 'pdoUsername';
-    private const PASSWORD_BINDING = 'pdoPassword';
-    private const OPTIONS_BINDING = 'pdoOptions';
-    private const DEFAULT_LIFETIME_BINDING = 'pdoDefaultLifetime';
+    private const string DSN_BINDING = 'pdoDsn';
+    private const string RAW_OPTIONS_BINDING = 'pdoRawOptions';
+    private const string USERNAME_BINDING = 'pdoUsername';
+    private const string PASSWORD_BINDING = 'pdoPassword';
+    private const string OPTIONS_BINDING = 'pdoOptions';
+    private const string DEFAULT_LIFETIME_BINDING = 'pdoDefaultLifetime';
 
     /**
      * @param string               $dsnEnv             Environment variable name holding the PDO DSN (e.g. 'CACHE_PDO_DSN')

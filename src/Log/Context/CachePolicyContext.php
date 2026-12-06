@@ -11,8 +11,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class CachePolicyContext extends AbstractContext
 {
-    public const TYPE = 'cache_policy';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/cache_policy.json';
+    public const string TYPE = 'cache_policy';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/cache_policy.json';
 
     /**
      * Exactly one of the three declarations is non-null: the one that decided this entry.

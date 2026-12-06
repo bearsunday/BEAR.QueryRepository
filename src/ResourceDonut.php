@@ -37,9 +37,9 @@ use function time;
 final readonly class ResourceDonut
 {
     // rawurlencode()'d reference: safe from HTML autoescaping
-    private const FORMAT = '[le2:%s]';
+    private const string FORMAT = '[le2:%s]';
 
-    public const URI_REGEX = '/\[le2:([^\]]+)]/';
+    public const string URI_REGEX = '/\[le2:([^\]]+)]/';
 
     public static function placeholder(string $reference): string
     {

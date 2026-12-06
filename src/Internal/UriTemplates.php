@@ -30,8 +30,8 @@ use const PREG_SET_ORDER;
  */
 final readonly class UriTemplates
 {
-    private const EXPRESSION = '/\{([+#.\/;?&]?)([^}]+)\}/';
-    private const MODIFIER = '/(\*|:\d+)$/';
+    private const string EXPRESSION = '/\{([+#.\/;?&]?)([^}]+)\}/';
+    private const string MODIFIER = '/(\*|:\d+)$/';
 
     public function __construct(
         private UriTagInterface $uriTag,

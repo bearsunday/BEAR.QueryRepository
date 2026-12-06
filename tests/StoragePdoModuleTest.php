@@ -54,9 +54,9 @@ final class StoragePdoModuleTest extends TestCase
 {
     use SemanticLogTreeTrait;
 
-    private const ENV_DSN = 'BQR_TEST_PDO_DSN';
-    private const ENV_USER = 'BQR_TEST_PDO_USER';
-    private const ENV_PASS = 'BQR_TEST_PDO_PASS';
+    private const string ENV_DSN = 'BQR_TEST_PDO_DSN';
+    private const string ENV_USER = 'BQR_TEST_PDO_USER';
+    private const string ENV_PASS = 'BQR_TEST_PDO_PASS';
 
     /** @var array<string, string|false> */
     private array $savedEnv = [];

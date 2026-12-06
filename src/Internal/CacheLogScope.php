@@ -9,10 +9,10 @@ use BEAR\QueryRepository\Log\Context\CacheMissContext;
 use BEAR\QueryRepository\Log\Context\ManualInvalidateResultContext;
 use BEAR\QueryRepository\Log\Context\ManualPurgeResultContext;
 use BEAR\QueryRepository\Log\Context\ManualStoreResultContext;
-use BEAR\QueryRepository\Log\TopLevelAwareInterface;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use Koriym\SemanticLogger\AbstractContext;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
+use Koriym\SemanticLogger\TopLevelAwareInterface;
 
 use function hrtime;
 use function round;

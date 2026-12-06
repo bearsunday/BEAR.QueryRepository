@@ -13,8 +13,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class CacheErrorContext extends AbstractContext
 {
-    public const TYPE = 'cache_error';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/cache_error.json';
+    public const string TYPE = 'cache_error';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/cache_error.json';
 
     /** @param "read"|"write" $operation */
     public function __construct(

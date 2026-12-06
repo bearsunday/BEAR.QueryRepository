@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Requires PHP 8.3 or later.
+- Requires `koriym/semantic-logger` 0.12 or later (`^0.12 || ^1.0`); custom loggers opt into manual-call scope rooting with `Koriym\SemanticLogger\TopLevelAwareInterface`. `Log\TopLevelAwareInterface` extends it and is deprecated, so a logger implementing it works as before.
+
 ## [1.21.0] - 2026-12-06
 
 ### Added

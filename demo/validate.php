@@ -19,12 +19,10 @@ use Koriym\SemanticLogger\Stree\TreeRenderer;
 /**
  * Validate the flushed log against docs/schemas/context and print a one-line verdict
  *
- * The validator echoes one line per context, so its output is buffered and only
- * shown on failure. A violation exits non-zero: a demo whose log does not
- * conform to the schemas it advertises must fail loudly, not print a lie. The
- * same applies to the diagnostics the logger records instead of throwing since
- * koriym/semantic-logger 0.9 (an unclosed scope, a close out of order): a demo
- * that misuses the logging protocol is a broken demo, so failOnDiagnostics is on.
+ * A violation exits non-zero: a demo whose log does not conform to the schemas
+ * it advertises must fail loudly, not print a lie. The same applies to the
+ * diagnostics the logger records instead of throwing (an unclosed scope, a close
+ * out of order): a demo that misuses the logging protocol is a broken demo.
  */
 function validateLog(LogJson $log): void
 {
@@ -32,20 +30,16 @@ function validateLog(LogJson $log): void
     $file = (string) tempnam(sys_get_temp_dir(), 'slog');
     file_put_contents($file, (string) json_encode($tree, JSON_UNESCAPED_SLASHES));
 
-    $exception = null;
-    ob_start();
     try {
-        (new SemanticLogValidator())->validate($file, dirname(__DIR__) . '/docs/schemas/context', failOnDiagnostics: true);
-    } catch (RuntimeException $e) {
-        $exception = $e;
+        $result = (new SemanticLogValidator())->validate($file, dirname(__DIR__) . '/docs/schemas/context');
     } finally {
-        $details = (string) ob_get_clean();
         unlink($file);
     }
 
-    if ($exception !== null) {
-        echo $details; // the validator's per-violation report
-        echo 'Schema validation: FAILED (' . $exception->getMessage() . ')' . PHP_EOL;
+    $problems = [...$result->violations, ...$result->diagnostics];
+    if ($problems !== []) {
+        echo implode(PHP_EOL, $problems) . PHP_EOL;
+        echo sprintf('Schema validation: FAILED (%d violations, %d diagnostics)', count($result->violations), count($result->diagnostics)) . PHP_EOL;
         exit(1);
     }
 

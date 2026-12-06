@@ -19,9 +19,9 @@ use function strtolower;
  */
 final class UnsafeMethodMatcher extends AbstractMatcher
 {
-    private const POST = 'onpost';
+    private const string POST = 'onpost';
 
-    private const WRITES = ['onput', self::POST, 'onpatch', 'ondelete'];
+    private const array WRITES = ['onput', self::POST, 'onpatch', 'ondelete'];
 
     public function isPost(ReflectionMethod $method): bool
     {

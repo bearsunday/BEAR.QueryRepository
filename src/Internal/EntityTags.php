@@ -17,7 +17,7 @@ use function trim;
  */
 final class EntityTags
 {
-    private const ENTITY_TAG_PATTERN = '(?:W\/)?"[^"]*"|[^,"]+';
+    private const string ENTITY_TAG_PATTERN = '(?:W\/)?"[^"]*"|[^,"]+';
 
     /** @return list<string> */
     public function of(string $fieldValue): array

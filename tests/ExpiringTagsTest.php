@@ -13,7 +13,7 @@ use function iterator_to_array;
 
 final class ExpiringTagsTest extends TestCase
 {
-    private const ALREADY_EXPIRED = -1;
+    private const int ALREADY_EXPIRED = -1;
 
     public function testSaveGivesTheItemTheLifetime(): void
     {

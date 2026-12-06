@@ -31,7 +31,7 @@ use const PHP_URL_SCHEME;
 /** @internal */
 final readonly class RefreshAnnotatedCommand
 {
-    private const COLLECTION = 'collection';
+    private const string COLLECTION = 'collection';
 
     public function __construct(
         private ResourceInterface $resource,

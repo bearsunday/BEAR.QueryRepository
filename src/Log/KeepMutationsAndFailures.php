@@ -25,8 +25,8 @@ use function random_int;
  */
 final class KeepMutationsAndFailures implements RetentionPolicyInterface
 {
-    private const MUTATION_SCOPES = [CommandContext::TYPE, ManualStoreContext::TYPE, ManualPurgeContext::TYPE, ManualInvalidateContext::TYPE];
-    private const FAILED = 'failed';
+    private const array MUTATION_SCOPES = [CommandContext::TYPE, ManualStoreContext::TYPE, ManualPurgeContext::TYPE, ManualInvalidateContext::TYPE];
+    private const string FAILED = 'failed';
 
     /** @param int $sampleRate keep 1 session in N regardless of content; 0 disables sampling */
     public function __construct(private int $sampleRate = 0)
