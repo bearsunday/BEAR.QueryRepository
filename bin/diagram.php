@@ -16,10 +16,11 @@ $pcd = $root . '/vendor/bin/php-class-diagram';
 $src = $root . '/src';
 $hasPlantUml = trim((string) shell_exec('command -v plantuml 2>/dev/null')) !== '';
 
+$excludeNoise = "--exclude='Log/Context' --exclude='*Module.php' --exclude='Exception'";
 $pumlTargets = [
-    'class-diagram' => '--disable-class-properties --disable-class-methods --disable-class-name-summary',
+    'class-diagram' => "--disable-class-properties --disable-class-methods --disable-class-name-summary {$excludeNoise}",
     'package-diagram' => '--package-diagram',
-    'class-diagram-detail' => '--hide-private',
+    'class-diagram-detail' => "--hide-private {$excludeNoise}",
 ];
 
 $generated = [];

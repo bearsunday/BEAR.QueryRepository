@@ -34,7 +34,7 @@ jobs:
           output-path: build/class-diagram.svg
           target-repo: ${{ github.repository }}
           target-branch: ${{ github.head_ref || github.ref_name }}
-          options: --disable-class-properties --disable-class-methods --disable-class-name-summary
+          options: --disable-class-properties --disable-class-methods --disable-class-name-summary --exclude=Log/Context --exclude=*Module.php --exclude=Exception
 
       - name: Generate package diagram
         uses: smeghead/php-class-diagram-gh-action@v0
@@ -52,7 +52,7 @@ jobs:
           output-path: build/class-diagram-detail.svg
           target-repo: ${{ github.repository }}
           target-branch: ${{ github.head_ref || github.ref_name }}
-          options: --hide-private
+          options: --hide-private --exclude=Log/Context --exclude=*Module.php --exclude=Exception
 
       - name: Setup PHP for Ray.ObjectGrapher
         uses: shivammathur/setup-php@v2
