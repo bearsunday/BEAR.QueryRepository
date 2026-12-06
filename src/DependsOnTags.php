@@ -6,31 +6,50 @@ namespace BEAR\QueryRepository;
 
 use BEAR\RepositoryModule\Annotation\DependsOn;
 use BEAR\Resource\ResourceObject;
+use ReflectionClass;
 
 use function array_keys;
+use function array_values;
 use function is_array;
+use function serialize;
 use function sprintf;
 
 /**
- * The tag of each URI a resource's #[DependsOn] declarations expand to
+ * The tag of each URI a resource's #[DependsOn] declarations expand to; a class's declarations are read once
  *
  * @internal
  */
-final readonly class DependsOnTags
+final class DependsOnTags
 {
+    /** @var array<class-string, list<DependsOn>> */
+    private array $onGet = [];
+
     public function __construct(
-        private DependsOnRows $rows,
-        private DependsOnTemplates $templates,
-        private UriTemplates $uriTemplates,
+        private readonly DependsOnRows $rows,
+        private readonly UriTemplates $uriTemplates,
     ) {
     }
 
     /** @return TagSet|null what onGet() declares; null when it declares nothing */
     public function declared(ResourceObject $ro): TagSet|null
     {
-        $onGet = $this->templates->ofOnGet($ro);
+        $onGet = $this->onGet[$ro::class] ??= $this->declarations($ro);
 
         return $onGet === [] ? null : new TagSet($this->fromResult($ro, $onGet));
+    }
+
+    /** @return list<DependsOn> the declarations on onGet(), including an onGet() the class overrides, each URI and key once */
+    private function declarations(ResourceObject $ro): array
+    {
+        $declarations = [];
+        for ($ref = new ReflectionClass($ro); $ref !== false && $ref->hasMethod('onGet'); $ref = $ref->getParentClass()) {
+            foreach ($ref->getMethod('onGet')->getAttributes(DependsOn::class) as $attribute) {
+                $dependsOn = $attribute->newInstance();
+                $declarations[serialize([$dependsOn->uri, $dependsOn->key])] ??= $dependsOn;
+            }
+        }
+
+        return array_values($declarations);
     }
 
     /**
