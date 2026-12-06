@@ -165,7 +165,7 @@ final class ResourceStorage implements ResourceStorageInterface
 
         if ($purgerError !== null) {
             // Fail-closed: a command throws it after its other purges and reads; the automatic write inside a GET catches it and degrades.
-            throw new CacheStoreException(previous: $purgerError);
+            throw new CacheStoreException($purgerError->getMessage(), 0, $purgerError);
         }
 
         return $roOk;
@@ -325,7 +325,7 @@ final class ResourceStorage implements ResourceStorageInterface
         try {
             return $io();
         } catch (Throwable $e) {
-            throw new CacheStoreException(previous: $e);
+            throw new CacheStoreException($e->getMessage(), 0, $e);
         }
     }
 

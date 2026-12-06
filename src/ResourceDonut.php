@@ -71,7 +71,7 @@ final readonly class ResourceDonut
 
             $dependencies->addTo($ro);
         } catch (Throwable $e) {
-            throw new CacheStoreException(previous: $e);
+            throw new CacheStoreException($e->getMessage(), 0, $e);
         }
 
         return $ro;
