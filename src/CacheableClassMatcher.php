@@ -13,9 +13,7 @@ use ReflectionClass;
 use ReflectionMethod;
 
 /**
- * Matches a class that stores its whole response, #[Cacheable] or #[CacheableResponse]: its writes refresh what it stores
- *
- * A class matcher; it matches no method.
+ * Matches a class that stores its whole response, #[Cacheable] or #[CacheableResponse]
  *
  * @internal
  */

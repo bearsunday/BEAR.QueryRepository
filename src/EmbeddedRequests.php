@@ -11,10 +11,7 @@ use IteratorAggregate;
 use Override;
 
 /**
- * The requests a resource body embeds
- *
- * Enumerates only immediate values of the array-cast body, in order and with duplicates.
- * Does not execute requests, descend into children, or consume Traversable bodies.
+ * The immediate values of the array-cast body that are requests, in order and with duplicates; none is executed
  *
  * @implements IteratorAggregate<int, AbstractRequest>
  * @internal

@@ -28,17 +28,11 @@ use Symfony\Component\Cache\Marshaller\MarshallerInterface;
  */
 final class StorageRedisPoolModule extends AbstractModule
 {
-    /**
-     * Every key carries a TTL: a `volatile-*` Redis evicts only those, and one without `maxmemory` frees memory only by expiry.
-     * A tag that expires before its entries makes them misses.
-     */
+    /** Every key needs a TTL: `volatile-*` eviction and a Redis without `maxmemory` free memory only through expiry */
     private const UNSET_LIFETIME = 8_640_000;
     private const TAG_LIFETIME = 31_536_000;
 
-    /**
-     * The pools under the tag-aware adapter have names of their own: `ProdQueryRepositoryModule` binds
-     * `ResourceObjectPool` to the local cache, and a prod context applied over the app module wins.
-     */
+    /** Own names: `ProdQueryRepositoryModule` binds `ResourceObjectPool` to the local cache */
     private const ITEMS_POOL = 'redisItemsPool';
     private const TAGS_POOL = 'redisTagsPool';
 
@@ -68,9 +62,7 @@ final class StorageRedisPoolModule extends AbstractModule
         $this->bind()->annotatedWith('knownTagVersionsTtl')->toInstance(0.0);
         $this->bind(MarshallerInterface::class)->annotatedWith('marshaller')->toProvider(MarshallerProvider::class);
         $this->bind(LoggerInterface::class)->annotatedWith('poolError')->to(PoolErrorLogger::class);
-        // The adapters report backend failures to a PSR-3 logger instead of throwing, so the
-        // cache log is given to them: without this a store that is down looks like a cold one.
-        // Singleton: entries and tags share one adapter, so a process opens one connection.
+        // The adapters log backend failures instead of throwing; without this a store that is down looks cold
         $this->bind(AdapterInterface::class)->annotatedWith(self::ITEMS_POOL)->toConstructor(
             RedisAdapter::class,
             [
@@ -85,7 +77,7 @@ final class StorageRedisPoolModule extends AbstractModule
             ExpiringTags::class,
             ['pool' => self::ITEMS_POOL, 'lifetime' => 'tagLifetime'],
         );
-        // knownTagVersionsTtl 0: a purge by one worker is seen by the next read of every other worker.
+        // knownTagVersionsTtl 0: a purge is seen by every worker's next read
         $this->bind(TagAwareAdapterInterface::class)->annotatedWith(ResourceObjectPool::class)->toConstructor(
             TagAwareAdapter::class,
             [

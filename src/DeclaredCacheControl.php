@@ -25,10 +25,7 @@ final class DeclaredCacheControl
     private array $declared = [];
 
     /**
-     * Decide for a response as the resource and its renderer returned it, before the write adds its own headers
-     *
-     * A runtime `private`/`no-store` makes the response unstorable: this package is a shared cache, and whatever it
-     * stores is served to every later visitor.
+     * A runtime `private`/`no-store` makes the response unstorable: the pool is shared by every visitor.
      *
      * @throws UnstorableDeclaration When the declared value itself has `private` or `no-store`.
      */
@@ -48,7 +45,6 @@ final class DeclaredCacheControl
         return Storability::Shared;
     }
 
-    /** The Cache-Control value the attribute declares, as HttpCacheInterceptor writes it */
     public function cacheControl(ResourceObject $ro): string|null
     {
         $declared = $this->attribute($ro);

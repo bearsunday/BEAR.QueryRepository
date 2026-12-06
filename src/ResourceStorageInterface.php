@@ -25,9 +25,6 @@ interface ResourceStorageInterface
      */
     public function hasEtag(string $etag): bool;
 
-    /**
-     * Return cached resource state
-     */
     public function get(AbstractUri $uri): ResourceState|null;
 
     /**
@@ -44,16 +41,9 @@ interface ResourceStorageInterface
      */
     public function saveView(ResourceObject $ro, int $ttl);
 
-    /**
-     * Return cached resource static
-     */
     public function getDonut(AbstractUri $uri): ResourceDonut|null;
 
-    /**
-     * Save donut-cacheable page
-     *
-     * @param list<string> $headerKeys
-     */
+    /** @param list<string> $headerKeys */
     public function saveDonut(AbstractUri $uri, ResourceDonut $donut, int|null $ttl, array $headerKeys): bool;
 
     /**
@@ -63,10 +53,6 @@ interface ResourceStorageInterface
      */
     public function saveDonutView(ResourceObject $ro, int|null $ttl, array|null $tags = null): bool;
 
-    /**
-     * Invalidate tags
-     *
-     * @param list<string> $tags
-     */
+    /** @param list<string> $tags */
     public function invalidateTags(array $tags): bool;
 }

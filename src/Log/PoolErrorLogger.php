@@ -22,11 +22,7 @@ use function rawurlencode;
 use function str_contains;
 
 /**
- * The cache pool's own report, in the cache log
- *
- * `symfony/cache` adapters do not throw: they log the backend failure and answer as if the entry
- * were absent. Given to the pools, this turns that report into a `pool_error` event, so a store
- * that is down is visible where every other cache decision already is.
+ * Turns a symfony/cache adapter's logged backend failure into a `pool_error` event.
  *
  * @internal
  */
@@ -65,12 +61,7 @@ final class PoolErrorLogger extends AbstractLogger
         ));
     }
 
-    /**
-     * `symfony/cache` names a batch read's keys under `keys`
-     *
-     * `TagAwareAdapter` puts control characters in its own keys. They are percent-encoded: a raw one breaks a
-     * text log, and the compact tree shows a value containing `\` only after its last `\`.
-     */
+    /** Percent-encodes control characters that `TagAwareAdapter` puts in its keys. */
     private function key(mixed $key): string
     {
         if (is_array($key)) {
@@ -84,14 +75,7 @@ final class PoolErrorLogger extends AbstractLogger
         return (string) preg_replace_callback(self::CONTROL_CHARACTER, static fn (array $char): string => rawurlencode($char[0]), $key);
     }
 
-    /**
-     * Which side of the pool refused, as the adapter worded it.
-     *
-     * `unknown` rather than a guess: the wording belongs to `symfony/cache`, and a reader
-     * aggregating write failures should not be handed a read that was mislabelled.
-     *
-     * @return 'read'|'write'|'unknown'
-     */
+    /** @return 'read'|'write'|'unknown' */
     private function operation(string $message): string
     {
         if (str_contains($message, 'fetch') || str_contains($message, 'read')) {

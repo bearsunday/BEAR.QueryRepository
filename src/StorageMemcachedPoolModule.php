@@ -31,10 +31,7 @@ use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
  */
 final class StorageMemcachedPoolModule extends AbstractModule
 {
-    /**
-     * The pool under the tag-aware adapter has a name of its own: `ProdQueryRepositoryModule` binds
-     * `ResourceObjectPool` to the local cache, and a prod context applied over the app module wins.
-     */
+    /** Own name: `ProdQueryRepositoryModule` binds `ResourceObjectPool` to the local cache */
     private const ITEMS_POOL = 'memcachedItemsPool';
 
     #[Override]
@@ -48,8 +45,7 @@ final class StorageMemcachedPoolModule extends AbstractModule
                 'provider' => ResourceObjectPool::class,
                 'namespace' => CacheNamespace::class,
             ],
-            // Memcached swallows backend failures the same way Redis does: without the cache log
-            // in the adapter's hands, a store that is down is a run of ordinary misses.
+            // The adapter logs backend failures instead of throwing; without this a store that is down looks cold
             (new InjectionPoints())->addMethod('setLogger', 'poolError'),
         );
         $this->bind(CacheItemPoolInterface::class)->annotatedWith(Local::class)->toConstructor(ApcuAdapter::class, ['namespace' => CacheNamespace::class])->in(Scope::SINGLETON);

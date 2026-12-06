@@ -19,8 +19,7 @@ final readonly class TagSet
     private array $values;
 
     /**
-     * Only '' is dropped - an empty or double-spaced key string splits into one, and the pool
-     * rejects it. Every other value and the first-seen order are kept as given.
+     * Only '' is dropped; other values and their order are kept.
      *
      * @param list<string> $values
      */

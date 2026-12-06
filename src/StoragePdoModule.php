@@ -28,10 +28,7 @@ use function max;
  */
 final class StoragePdoModule extends AbstractModule
 {
-    /**
-     * Finite default so entries saved without a TTL (such as donut templates) are still eligible
-     * for prune(); pass defaultLifetime: 0 explicitly when the URL space is bounded.
-     */
+    /** Finite so entries saved without a TTL stay eligible for prune() */
     private const DEFAULT_LIFETIME = 8_640_000;
 
     private const DSN_BINDING = 'pdoDsn';

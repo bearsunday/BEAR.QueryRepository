@@ -8,11 +8,7 @@ use BEAR\RepositoryModule\Annotation\AppSurrogateKey;
 use Override;
 use Ray\Di\AbstractModule;
 
-/**
- * Adds one key to every entry this package stores and, as the first key, to the Surrogate-Key of each response it stores or
- * writes as a donut, so that invalidating the key, on the server and on the CDN, invalidates the whole application. Install it
- * before or after QueryRepositoryModule.
- */
+/** Adds one key to every stored entry and the Surrogate-Key of each stored response, so invalidating it invalidates the whole application */
 final class AppSurrogateKeyModule extends AbstractModule
 {
     public function __construct(
@@ -22,9 +18,7 @@ final class AppSurrogateKeyModule extends AbstractModule
         parent::__construct($module);
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     protected function configure(): void
     {

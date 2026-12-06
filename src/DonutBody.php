@@ -31,7 +31,7 @@ final readonly class DonutBody implements DonutCompositionInterface
     ) {
     }
 
-    /** The renderer reads the stored headers and code; the code is set again in case the renderer changed it */
+    /** The code is set again in case the renderer changed it */
     #[Override]
     public function recompose(ResourceInterface $resource, ResourceObject $ro, Dependencies $dependencies): void
     {
@@ -49,7 +49,7 @@ final readonly class DonutBody implements DonutCompositionInterface
         $ro->view = null;
         $ro->toString();
         foreach ($requests as $request) {
-            // After rendering: what a request passes up from the requests it embeds itself is known once those have run
+            // After rendering: nested embeds have run by now
             $dependencies->hole(DonutRequest::resultOf($request));
         }
 

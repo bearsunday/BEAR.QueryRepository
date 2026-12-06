@@ -44,9 +44,7 @@ final readonly class QueryRepository implements QueryRepositoryInterface
     ) {
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function put(ResourceObject $ro)
     {
@@ -65,8 +63,7 @@ final readonly class QueryRepository implements QueryRepositoryInterface
         $httpCache = $this->declaredCacheControl->httpCache($ro);
         $storesView = $cacheable instanceof Cacheable && $cacheable->type === 'view';
         if ($storesView) {
-            // The view is the entry here, so a failed rendering fails the write. A value entry is
-            // stored whether it renders or not: see renderValue().
+            // The view is the entry, so a failed rendering fails the write
             $ro->toString();
         }
 
@@ -74,8 +71,7 @@ final readonly class QueryRepository implements QueryRepositoryInterface
         $ttl = $policy->resolvedTtl ?? 0;
         $storability = $this->storability($ro, $policy);
         if ($storability === Storability::Shared) {
-            // Every body this store keeps must serialize: a refusal surfaces here, before the
-            // cleanup below can purge the entry and its dependents for a write that cannot happen
+            // Serialize first: a refusal must surface before the cleanup purges the entry and its dependents
             serialize(($this->evaluateBody)($ro->body));
         }
 
@@ -88,8 +84,7 @@ final readonly class QueryRepository implements QueryRepositoryInterface
 
             return $storesView ? $this->storage->saveView($ro, $ttl) : $this->storage->saveValue($ro, $ttl);
         } finally {
-            // The response carries the headers of its rendering, such as Content-Type. A value
-            // entry does not: a hit renders again.
+            // The response keeps the rendering's headers (Content-Type); a value entry does not store them
             $ro->headers = array_replace($ro->headers, $ofRendering);
         }
     }
@@ -105,14 +100,8 @@ final readonly class QueryRepository implements QueryRepositoryInterface
     }
 
     /**
-     * Render the response a miss answers with: the validator then stands for the string the client
-     * receives, and that string is the one transferred. A view left by an earlier run is dropped
-     * first. A resource with no representation in this context - an app resource under an html
-     * renderer has no template - stays unrendered, and its validator stands for its body.
-     *
-     * What the renderer did to the headers and the body is taken back: the entry, and a parent
-     * reading the body, get the state the resource returned. A HAL renderer moves every embedded
-     * request out of the body.
+     * Renders the miss response so the validator stands for the string the client receives.
+     * The renderer's changes to headers and body are undone; a HAL renderer moves embedded requests out of the body.
      *
      * @return array<string, string> the headers the renderer set, for the caller to put back on the response
      */
@@ -137,19 +126,11 @@ final readonly class QueryRepository implements QueryRepositoryInterface
         return $ofRendering;
     }
 
-    /**
-     * An entry without a lifetime lives until a write invalidates it: max-age=0 makes a browser
-     * revalidate it, while an s-maxage still governs a shared cache
-     */
     private function clientCacheControl(CachePolicyContext|null $policy): string|null
     {
         return $policy?->expiry === 'never' ? 'max-age=0' : $this->headerSetter->maxAge($policy->resolvedTtl ?? 0);
     }
 
-    /**
-     * The declaration that decides the lifetime and the seconds it resolves to, recorded: an expiry field in the body
-     * wins, then an explicit second count, then the preset
-     */
     private function cachePolicy(ResourceObject $ro, Cacheable $cacheable): CachePolicyContext
     {
         [$expiry, $expirySecond, $expiryAt, $seconds] = match (true) {
@@ -163,9 +144,7 @@ final readonly class QueryRepository implements QueryRepositoryInterface
         return $policy;
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function get(AbstractUri $uri): ResourceState|null
     {
@@ -175,15 +154,12 @@ final readonly class QueryRepository implements QueryRepositoryInterface
             return null;
         }
 
-        // Age is residence time since the state was stored, not derived from Last-Modified (the content's last change time)
         $state->headers[Header::AGE] = (string) (time() - $state->storedAt);
 
         return $state;
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function purge(AbstractUri $uri)
     {

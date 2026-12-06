@@ -8,9 +8,6 @@ use BEAR\Resource\AbstractUri;
 
 interface UriTagInterface
 {
-    /**
-     * Create surrogate key from URI
-     */
     public function __invoke(AbstractUri $uri): string;
 
     /**

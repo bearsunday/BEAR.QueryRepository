@@ -22,12 +22,7 @@ use function is_object;
  */
 final class DependsOnRows
 {
-    /**
-     * Each array or object of a list, or the array or object itself, read as `(array)`. A Traversable that may not rewind is read
-     * once and put back as an ArrayIterator: {@see self::readOnce()}.
-     *
-     * @return list<array<array-key, mixed>>
-     */
+    /** @return list<array<array-key, mixed>> */
     public function of(ResourceObject $ro, string|null $key): array
     {
         /** @var mixed $value */
@@ -75,8 +70,7 @@ final class DependsOnRows
     /**
      * @param Traversable<mixed, mixed> $iterator
      *
-     * @return ArrayIterator<array-key, mixed> each value under the key it was yielded with, or as a list when a key repeats, as
-     *                                         `yield from` gives, so that no row is lost
+     * @return ArrayIterator<array-key, mixed> a repeated key yields a list, so no row is lost
      */
     private function readOnce(Traversable $iterator): ArrayIterator
     {

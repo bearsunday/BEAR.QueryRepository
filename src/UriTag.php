@@ -17,18 +17,14 @@ final class UriTag implements UriTagInterface
     {
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function __invoke(AbstractUri $uri): string
     {
         return $this->identityFactory->exactTag($uri);
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function fromAssoc(string $uriTemplate, array $assoc): string
     {

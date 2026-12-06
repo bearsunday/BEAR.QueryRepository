@@ -14,8 +14,8 @@ use BEAR\Resource\Uri;
 final readonly class CommandTargets
 {
     /**
-     * @param list<Uri> $purge   the #[Purge]/#[Refresh] URIs in declaration order, then the #[Link(rel: 'collection')] URIs
-     * @param list<Uri> $refresh the #[Refresh] URIs to read again after every purge has run
+     * @param list<Uri> $purge   #[Purge]/#[Refresh] URIs, then #[Link(rel: 'collection')] URIs
+     * @param list<Uri> $refresh #[Refresh] URIs to read again after every purge
      */
     public function __construct(
         public array $purge,

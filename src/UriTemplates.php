@@ -29,7 +29,6 @@ use const PREG_SET_ORDER;
  */
 final readonly class UriTemplates
 {
-    /** An RFC 6570 expression: its operator, then its variable list */
     private const EXPRESSION = '/\{([+#.\/;?&]?)([^}]+)\}/';
     private const MODIFIER = '/(\*|:\d+)$/';
 
@@ -41,7 +40,7 @@ final readonly class UriTemplates
     /**
      * @param array<array-key, mixed> $values
      *
-     * @return list<string> the tag of each URI the template expands to, one per element of a list given to an exploded query variable
+     * @return list<string> the tag of each URI the template expands to
      */
     public function tags(string $template, array $values): array
     {
@@ -57,8 +56,7 @@ final readonly class UriTemplates
     }
 
     /**
-     * One set per element of each list given to an exploded query variable (`{?id*}`, `?id={ids*}`), the product when there are
-     * several. A null element names no URI and is skipped: the bare URI's group tag reaches every variant.
+     * One set per element of each exploded query variable (`{?id*}`), the product when there are several; a null element is skipped
      *
      * @param array<array-key, mixed> $values
      *
@@ -89,9 +87,9 @@ final readonly class UriTemplates
     }
 
     /**
-     * @param array<array-key, mixed> $values each variable of the template holds a scalar, a Stringable or null: {@see DependsOnExpansion}
+     * @param array<array-key, mixed> $values scalars, Stringable or null: {@see DependsOnExpansion}
      *
-     * @return string|null the tag of the URI the template expands to; null when a variable is null, which names no URI
+     * @return string|null null when a variable is null
      */
     private function tag(string $template, array $values): string|null
     {
@@ -109,7 +107,7 @@ final readonly class UriTemplates
         return ($this->uriTag)(new Uri(uri_template($template, $variables)));
     }
 
-    /** @return list<string> the RFC 6570 variable names in the template */
+    /** @return list<string> */
     public function variables(string $template): array
     {
         preg_match_all(self::EXPRESSION, $template, $matches);
@@ -123,7 +121,7 @@ final readonly class UriTemplates
         return $variables;
     }
 
-    /** @return list<string> the query variables a list is given to one element at a time (`{?id*}`, `?id={ids*}`) */
+    /** @return list<string> the exploded query variables (`{?id*}`, `?id={ids*}`) */
     public function explodedQueryNames(string $template): array
     {
         preg_match_all(self::EXPRESSION, $template, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);

@@ -26,7 +26,7 @@ final readonly class ResourceParamSources
     ) {
     }
 
-    /** @return list<ResourceObject> each a new instance that has not run, carrying the headers of its stored entry when it has one */
+    /** @return list<ResourceObject> new instances that have not run, with the headers of their stored entry */
     public function __invoke(ResourceObject $ro): array
     {
         $sources = [];
@@ -43,7 +43,6 @@ final readonly class ResourceParamSources
         return $sources;
     }
 
-    /** For each of the resources, the tags a parent takes from an embedded child */
     public function tags(ResourceObject $ro): TagSet
     {
         $tags = new TagSet();
@@ -54,11 +53,7 @@ final readonly class ResourceParamSources
         return $tags;
     }
 
-    /**
-     * Built as BEAR\Resource\AssistedResourceParam builds the URI it requests, less the fragment, which names the field it reads
-     *
-     * @return list<string>
-     */
+    /** @return list<string> */
     private function uris(ResourceObject $ro): array
     {
         if (! method_exists($ro, 'onGet')) {

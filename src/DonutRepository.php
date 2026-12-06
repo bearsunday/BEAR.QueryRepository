@@ -49,13 +49,12 @@ final readonly class DonutRepository implements DonutRepositoryInterface
     #[Override]
     public function get(ResourceObject $ro): ResourceObject|null
     {
-        // A read that fails hands the resource back as it came in, so the page can run on it as on a miss
+        // A failed read restores the resource as it came in
         $incoming = [$ro->body, $ro->headers, $ro->code, $ro->view];
         try {
             $maybeState = $this->queryRepository->get($ro->uri);
             if ($maybeState instanceof ResourceState) {
-                // Field by field, not visit(): a stored donut view's empty body and unserialized
-                // uri would clobber the live null body and uri object.
+                // Not visit(): the stored view's empty body and unserialized uri would clobber the live ones
                 $ro->code = $maybeState->code;
                 $ro->headers = $maybeState->headers;
                 $ro->view = $maybeState->view;
@@ -71,30 +70,20 @@ final readonly class DonutRepository implements DonutRepositoryInterface
         }
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function putStatic(ResourceObject $ro, int|null $ttl = null, int|null $sMaxAge = null): ResourceObject
     {
         return $this->store($ro, true, $this->lifetime($ttl), $this->lifetime($sMaxAge));
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function putDonut(ResourceObject $ro, int|null $donutTtl): ResourceObject
     {
         return $this->store($ro, false, $this->lifetime($donutTtl), null);
     }
 
-    /**
-     * Clamp a requested lifetime the way the storage does
-     *
-     * The storage treats zero or below as no expiry; clamping here keeps the
-     * recorded lifetime at 0 instead of a negative value the entry never had.
-     */
     private function lifetime(int|null $seconds): int|null
     {
         return $seconds === null ? null : max(0, $seconds);
@@ -107,26 +96,19 @@ final readonly class DonutRepository implements DonutRepositoryInterface
         return $ro;
     }
 
-    /**
-     * Store the template, and for a page its view too
-     *
-     * The template is tagged with its own URI tag (so `purge($uri)` reaches it, #185) and the material children's tags
-     * ({@see CacheDependencyCollector::materials()}). Holes are left out: their write drops only the view and the page is recomposed.
-     */
     private function write(ResourceObject $ro, bool $isPage, int|null $ttl, int|null $sMaxAge): bool
     {
         $keys = $this->dependencyCollector->begin($this->cacheTags->own($ro));
         $this->dependencyCollector->materials($ro, $keys);
         $this->log->event(new PutDonutContext((string) $ro->uri, $ttl, $sMaxAge));
         $templateTags = $this->cacheTags->tags($ro)->toArray();
-        // A per-write renderer from the provider isolates hole views across requests and concurrent coroutines
+        // A renderer per write isolates hole views across requests and coroutines
         $renderer = $this->rendererProvider->get();
         $donut = ResourceDonut::create($ro, $renderer, $keys, $sMaxAge, $isPage)->withStorageState($ttl, $templateTags);
-        // Checked on the rendered response before the write adds its own headers
         $storability = $this->declaredCacheControl->storability($ro);
         $keys->addTo($ro);
         $this->cacheTags->tagHeader($ro);
-        // Read before a CDN setter can move the header (Akamai renames Surrogate-Key to Edge-Cache-Tag)
+        // Akamai renames Surrogate-Key to Edge-Cache-Tag, so read the tags first
         $viewTags = null;
         if ($isPage) {
             $viewTags = $this->headerSetter->page($ro, $storability, $sMaxAge, $this->declaredCacheControl->cacheControl($ro), null);
@@ -142,7 +124,6 @@ final readonly class DonutRepository implements DonutRepositoryInterface
         $viewSaved = true;
         if ($viewTags !== null) {
             $viewSaved = $this->resourceStorage->saveDonutView($ro, $sMaxAge, $viewTags->toArray());
-            // The content state lets a later refresh keep Last-Modified when the recomposed content is unchanged
             $donut = $donut->withContentState($ro);
         }
 
@@ -151,9 +132,7 @@ final readonly class DonutRepository implements DonutRepositoryInterface
         return $viewSaved && $donutSaved;
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function invalidateTags(array $tags): void
     {
@@ -180,8 +159,7 @@ final readonly class DonutRepository implements DonutRepositoryInterface
             return $ro;
         }
 
-        // When the recomposed content is byte-identical to the recorded one, carry over
-        // the original Last-Modified instead of advancing it to the recomposition time
+        // Byte-identical recomposed content keeps the original Last-Modified
         $lastModified = $donut->getUnchangedLastModified((string) $ro->view);
         $surrogateKeys = $this->headerSetter->page($ro, Storability::Shared, $donut->sMaxAge, $this->declaredCacheControl->cacheControl($ro), $lastModified);
         $this->logCdnHeaders($ro);
@@ -194,13 +172,6 @@ final readonly class DonutRepository implements DonutRepositoryInterface
         return $ro;
     }
 
-    /**
-     * Record the CDN-facing headers the response ended up with
-     *
-     * Read back after the setters ran, so the log reflects the actual effect, not the
-     * request. A state-served hit replays these stored headers, so only writes and
-     * refreshes emit this event.
-     */
     private function logCdnHeaders(ResourceObject $ro): void
     {
         $headers = [];
@@ -220,13 +191,7 @@ final readonly class DonutRepository implements DonutRepositoryInterface
         $this->log->event(new CdnHeadersContext((string) $ro->uri, $headers, $surrogateKeys));
     }
 
-    /**
-     * Record the recomposed content as the state the next refresh compares against
-     *
-     * The state rides on the template's remaining TTL, not a fresh one. When that
-     * remaining time is 0, saving would hand it a lifetime it no longer has, so the write
-     * is skipped and recorded instead.
-     */
+    /** The state rides on the template's remaining TTL; at 0 the write is skipped */
     private function recordContentState(ResourceObject $ro, ResourceDonut $donut): void
     {
         $remainingTtl = $donut->getRemainingStorageTtl();

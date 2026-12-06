@@ -8,15 +8,7 @@ use JsonSerializable;
 use Koriym\SemanticLogger\AbstractContext;
 use Override;
 
-/**
- * Close of a manual_invalidate scope: whether the invalidation took everywhere.
- *
- * The nested invalidate event carries the per-target detail (roPool/cdn);
- * this close is the one-word verdict, like its manual_store/manual_purge siblings.
- * Keeping the detail on the event also keeps the llms reading rule intact: every
- * invalidation - manual or framework-driven - is findable among the events, so
- * correlating save_* tags with invalidate tags misses nothing.
- */
+/** Close of a manual_invalidate scope: whether the invalidation took everywhere; per-target detail is on the nested invalidate event */
 final class ManualInvalidateResultContext extends AbstractContext implements JsonSerializable
 {
     public const TYPE = 'manual_invalidate_result';

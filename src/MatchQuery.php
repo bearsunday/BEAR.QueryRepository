@@ -11,17 +11,13 @@ use Override;
 use function sprintf;
 
 /**
- * @internal
+ * Reads each onGet() parameter by name or its snake_case key (`user_id` for `$userId`); a #[ResourceParam] one only if the query holds it
  *
- * Reads each onGet() parameter from its name or, failing that, the snake_case key BEAR.Resource also binds
- * (`user_id` for `$userId`), and returns it under the parameter name. A parameter #[ResourceParam] binds is not the
- * caller's to supply, so it is read only when the query holds it.
+ * @internal
  */
 final class MatchQuery implements MatchQueryInterface
 {
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function __invoke(ResourceObject $ro): array
     {
@@ -34,7 +30,6 @@ final class MatchQuery implements MatchQueryInterface
                     continue;
                 }
 
-                // The parameter named, not the query quoted: a write's query holds the values it was sent
                 throw new UnmatchedQuery(sprintf("%s %s://%s%s has no '%s'", $ro->uri->method, $ro->uri->scheme, $ro->uri->host, $ro->uri->path, $parameter->name));
             }
 

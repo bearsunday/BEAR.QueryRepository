@@ -17,11 +17,9 @@ final readonly class CommandQuery
     }
 
     /**
-     * The URIs whose tags are the resource's own key: its onGet() query without the default-valued parameters, as
-     * BaseUriTag drops them, and its snake_case spelling, which a GET stored under the snake_case key keeps in its
-     * group tag
+     * The URIs whose tags are the resource's own key: its onGet() query without default-valued parameters, and its snake_case spelling.
      *
-     * @param array<string, mixed> $getQuery what MatchQueryInterface read from the resource's URI
+     * @param array<string, mixed> $getQuery
      *
      * @return list<AbstractUri>
      */

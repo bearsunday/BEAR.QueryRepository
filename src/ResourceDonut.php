@@ -30,24 +30,19 @@ use function time;
  */
 final readonly class ResourceDonut
 {
-    // The reference is rawurlencode()'d: percent-encoding leaves no '&', '<', '>', '"' or '\'' for an HTML renderer's
-    // autoescaping to change, so the placeholder reads the same echoed raw or through Twig's `{{ hole }}`
+    // rawurlencode()'d reference: safe from HTML autoescaping
     private const FORMAT = '[le2:%s]';
 
     public const URI_REGEX = '/\[le2:([^\]]+)]/';
 
-    /**
-     * Build the placeholder DonutRequest::__toString() embeds and DonutRenderer matches
-     */
     public static function placeholder(string $reference): string
     {
         return sprintf(self::FORMAT, rawurlencode($reference));
     }
 
     /**
-     * @param int|null     $sMaxAge      CDN lifetime and stored lifetime of the page view; unused when $isPage is false
-     * @param int|null     $lastModified Time when the composed content last actually changed
-     * @param list<string> $storageTags  Invalidation tags of the donut template entry, without the application key the storage adds
+     * @param int|null     $sMaxAge     unused when $isPage is false
+     * @param list<string> $storageTags invalidation tags of the donut template entry, without the application key
      */
     public function __construct(
         private DonutCompositionInterface $composition,
@@ -60,13 +55,12 @@ final readonly class ResourceDonut
     ) {
     }
 
-    /** Answers the page again from what was stored. Whatever fails on the way degrades the hit to a fresh run of the page. */
+    /** A failure degrades the hit to a fresh run of the page */
     public function refresh(ResourceInterface $resource, ResourceObject $ro, Dependencies $dependencies): ResourceObject
     {
         try {
             $this->composition->recompose($resource, $ro, $dependencies);
 
-            // The stored headers lack the group tag
             (new TagSet($this->getStorageTags()))->addTo($ro);
 
             $dependencies->addTo($ro);
@@ -77,14 +71,7 @@ final readonly class ResourceDonut
         return $ro;
     }
 
-    /**
-     * Return the Last-Modified time to carry over when the refreshed content is
-     * byte-identical to the content recorded with this donut, null otherwise.
-     *
-     * RFC 9110 §8.8.2 defines Last-Modified as the time the representation was
-     * last changed, so a recomposition that yields identical content must keep
-     * the original value instead of advancing it to the recomposition time.
-     */
+    /** The Last-Modified to keep when the recomposed view is byte-identical to the recorded content, null otherwise (RFC 9110 §8.8.2) */
     public function getUnchangedLastModified(string $view): int|null
     {
         if ($this->contentHash === null || $this->lastModified === null) {
@@ -94,9 +81,6 @@ final readonly class ResourceDonut
         return $this->contentHash === $this->hashContent($view) ? $this->lastModified : null;
     }
 
-    /**
-     * Return a copy that records the content hash and the Last-Modified time of the given RO
-     */
     public function withContentState(ResourceObject $ro): self
     {
         $lastModified = null;
@@ -116,11 +100,7 @@ final readonly class ResourceDonut
         );
     }
 
-    /**
-     * Return a copy that records the original storage lifetime and invalidation tags
-     *
-     * @param list<string> $tags
-     */
+    /** @param list<string> $tags */
     public function withStorageState(int|null $ttl, array $tags): self
     {
         return new self(
@@ -134,9 +114,6 @@ final readonly class ResourceDonut
         );
     }
 
-    /**
-     * Return the remaining explicit template TTL, null when no explicit TTL was set
-     */
     public function getRemainingStorageTtl(): int|null
     {
         return $this->templateExpiresAt === null ? null : max(0, $this->templateExpiresAt - time());
@@ -153,15 +130,9 @@ final readonly class ResourceDonut
         return hash('sha256', $view);
     }
 
-    /**
-     * Renders via `toString()`, not `(string) $ro`, which swallows a render failure into
-     * an `E_USER_WARNING` and `''` - that would store an empty template for every later visitor.
-     */
+    /** Renders with toString(): `(string) $ro` would swallow a render failure and store an empty template */
     public static function create(ResourceObject $ro, DonutRendererInterface $storage, Dependencies $dependencies, int|null $sMaxAge, bool $isPage): self
     {
-        // A resource with nothing to return leaves its body null - a 204 typically does, while
-        // an #[Embed] would have made it an array - and a null body holds no embedded request
-        // to wrap. It is composed as an empty one rather than refused.
         assert(is_iterable($ro->body) || $ro->body === null);
         $embeds = self::wrapEmbeds($ro, $storage, $dependencies);
         try {
@@ -215,8 +186,7 @@ final readonly class ResourceDonut
     }
 
     /**
-     * A renderer that encodes an embedded request as JSON prints no placeholder for it. The page is stored as the body
-     * it returned and rendered again on each hit with those requests put back, so it shows what it shows without the donut.
+     * Stores the body instead of a template, for a renderer that prints no placeholder for an embedded request (JSON)
      *
      * @param array<array-key, DonutRequest> $embeds
      */
@@ -230,10 +200,9 @@ final readonly class ResourceDonut
             $references[$key] = $embed->request->toUri();
         }
 
-        // The body is what the store keeps, so it must serialize: a refusal surfaces here, before anything is written or purged
+        // Fails here, before anything is written or purged, if the body cannot serialize
         serialize($body);
-        // A request that is not a Request, such as bear/async's AsyncRequest, hands out its resource only when invoked.
-        // Invoked before the renderer reads it, it is rendered from that run and not run a second time.
+        // A non-Request (bear/async's AsyncRequest) yields its resource only when invoked: invoke once, before rendering
         $invoked = [];
         foreach ($embeds as $key => $embed) {
             if (! $embed->request instanceof Request) {
@@ -244,7 +213,7 @@ final readonly class ResourceDonut
         $ro->view = null;
         $ro->toString();
         foreach ($embeds as $key => $embed) {
-            // After rendering: what a request passes up from the requests it embeds itself is known once those have run
+            // After rendering: nested embeds have run by now
             $dependencies->hole($invoked[$key] ?? DonutRequest::resultOf($embed->request));
         }
 

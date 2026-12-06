@@ -19,18 +19,12 @@ final class Header
     public const AKAMAI_CACHE_CONTROL = 'Akamai-Cache-Control';
     public const EDGE_CACHE_TAG = 'Edge-Cache-Tag';
 
-    /**
-     * RFC 7231 date format for HTTP headers
-     *
-     * @see https://www.rfc-editor.org/rfc/rfc7231#section-7.1.1.1
-     */
+    /** @see https://www.rfc-editor.org/rfc/rfc7231#section-7.1.1.1 */
     public const RFC7231 = 'D, d M Y H:i:s \G\M\T';
     public const HTTP_IF_NONE_MATCH = 'HTTP_IF_NONE_MATCH';
 
     /**
-     * Find a header's actual key regardless of casing (RFC 7230 §3.2): $ro->headers is a
-     * plain PHP array, not an HTTP-aware collection, so an application writing a
-     * differently-cased header name would otherwise be invisible to an exact-key lookup.
+     * Finds a header's actual key regardless of casing (RFC 7230 §3.2)
      *
      * @param array<string, string> $headers
      */
@@ -46,7 +40,7 @@ final class Header
     }
 
     /**
-     * The key a header is written under: the one it already has, whatever its casing, or the canonical name
+     * The key a header already has, or the canonical name
      *
      * @param array<string, string> $headers
      */

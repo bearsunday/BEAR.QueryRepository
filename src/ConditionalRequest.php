@@ -26,9 +26,7 @@ final class ConditionalRequest
     }
 
     /**
-     * The headers of the 304 answering the request last found not modified
-     *
-     * Those of the entry that validated it, taken once.
+     * The headers of the entry that validated the last request, taken once
      *
      * @return array<string, string>
      */
@@ -54,8 +52,7 @@ final class ConditionalRequest
     }
 
     /**
-     * Recorded as its own conditional_request scope: a hit is the 304 decision that no get
-     * scope ever shows. No If-None-Match presents nothing, so nothing is recorded.
+     * Logged as its own conditional_request scope; nothing is logged without If-None-Match
      *
      * @param array<array-key, mixed> $server
      */
@@ -66,14 +63,14 @@ final class ConditionalRequest
         return $this->answer($ifNoneMatch, null, $this->requestUri($server));
     }
 
-    /** A validator issued for another URI is not this representation's, so the request is answered in full. */
+    /** A validator issued for another URI does not match */
     public function isNotModifiedFor(AbstractUri $uri, string|null $ifNoneMatch): bool
     {
         return $this->answer($ifNoneMatch, $uri, (string) $uri);
     }
 
     /**
-     * An unreadable validator does not match: the request is served in full, not failed with a 500 for a store that is down
+     * An unreadable validator does not match, so a store that is down does not fail the request
      *
      * @param string $asked the URI a failed read is recorded against
      */
@@ -104,10 +101,7 @@ final class ConditionalRequest
     }
 
     /**
-     * The request URI when the SAPI array carries one
-     *
-     * The interface shape names only the validator key, but the real $_SERVER carries the
-     * whole request; empty means no URI was resolvable at the transfer boundary.
+     * The request URI, empty when the SAPI array carries none
      *
      * @param array<array-key, mixed> $server
      */

@@ -14,8 +14,7 @@ use function iterator_to_array;
 /**
  * Hands a logger's session to the bound writer, then to each receiver
  *
- * Never throws, so it is safe at shutdown: a failure is reported through `error_log()`.
- * A host that keeps its process across requests calls flush() at the end of each one.
+ * Never throws (safe at shutdown): failures go to `error_log()`. A long-lived host calls flush() after each request.
  */
 final class LogFlush
 {

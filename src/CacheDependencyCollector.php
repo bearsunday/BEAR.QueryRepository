@@ -31,11 +31,7 @@ final readonly class CacheDependencyCollector
         return new Dependencies($keys, $this->dependsOnTags, $this->resourceParamSources, $this->cacheTags, $this->identityFactory);
     }
 
-    /**
-     * Materializes each child first: the keys read from it are set by its own interceptor or onGet(), so they exist
-     * only once it has run. AbstractRequest::__toString() memoizes that run for the renderer; __invoke() would execute
-     * the child again.
-     */
+    /** Materializes each child first: __toString() memoizes the run, __invoke() would execute the child again */
     public function collect(ResourceObject $ro): void
     {
         $dependencies = $this->begin(new TagSet());
@@ -47,7 +43,6 @@ final readonly class CacheDependencyCollector
         }
     }
 
-    /** Only children that already ran are inspected: running one here would execute a hole outside its hole scope */
     public function materials(ResourceObject $ro, Dependencies $dependencies): void
     {
         $this->declared($ro);
@@ -57,10 +52,7 @@ final readonly class CacheDependencyCollector
         }
     }
 
-    /**
-     * A resource a #[ResourceParam] read ran before onGet() and is gone, so the dependency is built from its URI, with the
-     * Surrogate-Key of its stored entry when it has one.
-     */
+    /** A #[ResourceParam] resource is gone by now, so the dependency is built from its URI */
     private function declared(ResourceObject $ro): void
     {
         $this->dependsOnTags->declared($ro)?->addTo($ro);
@@ -80,10 +72,7 @@ final readonly class CacheDependencyCollector
         $this->cacheDependency->depends($ro, $child);
     }
 
-    /**
-     * Runs the child once and renders it, then gives it back the body it returned: its entry in the parent, and whoever
-     * reads it through the parent, get that body. A HAL renderer moves every embedded request out of the body it renders.
-     */
+    /** Runs the child once and renders it, then gives back the body it returned: a HAL renderer moves embedded requests out of it */
     private function materialize(AbstractRequest $request): void
     {
         /** @psalm-suppress MixedAssignment */

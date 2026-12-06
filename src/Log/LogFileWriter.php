@@ -31,20 +31,9 @@ use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 
 /**
- * One file per session, plus a fixed path for the latest one
+ * Writes one timestamped file per session plus `latest.json`
  *
- * `stree` takes a single log file, so a session is written whole rather than appended as a
- * line: `vendor/bin/stree var/log/query-repository/latest.json` renders the request that
- * just ran, and the timestamped siblings keep the scenario before it. Names are UTC so they
- * sort chronologically, with a random suffix so two sessions flushed in the same microsecond
- * get distinct files instead of one silently overwriting the other, and `latest.json` is
- * renamed into place so a reader never opens a
- * half-written file. Under concurrency `latest.json` holds whichever session finished last,
- * which is not necessarily the newest timestamped sibling.
- *
- * A destination that cannot be written is reported to `error_log()` and never thrown: this runs
- * at shutdown, where an exception is an uncaught fatal. Modes are 0700/0600 because a session
- * carries request URIs with their query strings, client validators and exception text.
+ * A write failure goes to `error_log()`, never thrown: this runs at shutdown. Modes are 0700/0600 because sessions carry request URIs and exception text.
  */
 final class LogFileWriter implements LogWriterInterface
 {
@@ -53,9 +42,7 @@ final class LogFileWriter implements LogWriterInterface
 
     /**
      * @param int                     $keep  number of timestamped files to retain (the oldest are removed)
-     * @param (Closure(): float)|null $clock returns the current Unix timestamp with microsecond
-     *     precision; defaults to `microtime(true)`. Overridable only so a test can force two
-     *     sessions into the same microsecond — real contention makes that impractical to force.
+     * @param (Closure(): float)|null $clock Unix timestamp with microseconds; defaults to `microtime(true)`, overridable for tests
      */
     public function __construct(
         private string $dir,
@@ -68,7 +55,7 @@ final class LogFileWriter implements LogWriterInterface
     public function write(LogJson $log): void
     {
         if ($log->records === []) {
-            return; // nothing was recorded: an empty file would claim a request had no cache activity
+            return;
         }
 
         $json = json_encode($log, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -90,7 +77,7 @@ final class LogFileWriter implements LogWriterInterface
 
     private function prepareDir(): bool
     {
-        // The second is_dir() is the concurrent case: a sibling process won the mkdir
+        // The last is_dir() covers a sibling process winning the mkdir
         if (is_dir($this->dir) || @mkdir($this->dir, 0700, true) || is_dir($this->dir)) {
             return true;
         }
@@ -122,7 +109,7 @@ final class LogFileWriter implements LogWriterInterface
             return;
         }
 
-        @unlink($pending); // a copy that could not be written or moved is not left behind
+        @unlink($pending);
     }
 
     private function prune(): void
@@ -134,7 +121,7 @@ final class LogFileWriter implements LogWriterInterface
 
         rsort($files);
         foreach (array_slice($files, $this->keep) as $stale) {
-            @unlink($stale); // a sibling process pruning the same list is not an error
+            @unlink($stale);
         }
     }
 }

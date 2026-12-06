@@ -20,13 +20,8 @@ use function in_array;
 use function random_int;
 
 /**
- * Keeps the sessions nothing else reports: a mutation, an effect that did not happen, and a sample
- *
- *  - mutation: a `command` or `manual_*` scope, or an `invalidate` that is not pre-write cleanup
- *  - effect that did not happen: `saved: false`, a `result`/`roPool`/`cdn` of `failed`,
- *    `cache_error{operation: write}`
- *
- * A failed read (`cache_error{operation: read}`) and a `put_skipped` on its own are dropped.
+ * Keeps mutations (`command`, `manual_*`, non-cleanup `invalidate`), failed effects and a sample;
+ * failed reads and a lone `put_skipped` are dropped.
  */
 final class KeepMutationsAndFailures implements RetentionPolicyInterface
 {

@@ -26,9 +26,7 @@ use Ray\Di\Scope;
  */
 final class CacheableModule extends AbstractModule
 {
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     protected function configure(): void
     {

@@ -22,10 +22,8 @@ use ReflectionClass;
 use function method_exists;
 
 /**
- * After a write that answers below 400: purges the resource's own key, every URI its #[Purge]/#[Refresh] name and each
- * #[Link(rel: 'collection')] of its onGet(), then reads its own URI again where the write stores it, then each #[Refresh] URI.
- * A purge that fails with CacheStoreException does not stop the rest: the first failure is thrown once every read has run, or
- * an exception from one of those reads in its place.
+ * After a write below 400: purges its own key and the #[Purge]/#[Refresh]/#[Link(rel: 'collection')] URIs, then reads again
+ * its own URI and each #[Refresh] URI. The first CacheStoreException is thrown after every read has run.
  *
  * @see https://bearsunday.github.io/manuals/1.0/en/cache.html#tag-based-cache-invalidation
  * @internal
@@ -49,8 +47,6 @@ final readonly class CommandInterceptor implements MethodInterceptor
     public function invoke(MethodInvocation $invocation): ResourceObject
     {
         ($this->refreshTemplateValidator)($invocation);
-        // The key is the URI the write was sent to, whatever the handler does to its own or returns; the return gives
-        // the code
         $target = $invocation->getThis();
         $sent = $target instanceof ResourceObject ? $this->sent($target) : null;
         /** @psalm-suppress MixedAssignment */
@@ -88,7 +84,7 @@ final readonly class CommandInterceptor implements MethodInterceptor
         }
     }
 
-    /** The resource the write was sent to, cloned with its URI before the handler runs; none without a URI or an onGet() */
+    /** The resource the write was sent to, cloned before the handler runs; null without a URI or onGet() */
     private function sent(ResourceObject $target): ResourceObject|null
     {
         /** @var AbstractUri|null $uri a resource object taken from the injector has none */
@@ -97,12 +93,7 @@ final readonly class CommandInterceptor implements MethodInterceptor
         return $uri === null || ! method_exists($target, 'onGet') ? null : clone $target;
     }
 
-    /**
-     * Whether the write's own GET is stored, so the write reads it again: a #[Cacheable] or #[CacheableResponse] class,
-     * or a method marked #[CacheableResponse] or #[RefreshCache]
-     *
-     * @param MethodInvocation<object> $invocation
-     */
+    /** @param MethodInvocation<object> $invocation */
     private function isStored(MethodInvocation $invocation): bool
     {
         $method = $invocation->getMethod();
@@ -113,8 +104,6 @@ final readonly class CommandInterceptor implements MethodInterceptor
     }
 
     /**
-     * The onGet() query of the resource's own key; null where the write's query cannot address it
-     *
      * @param MethodInvocation<object> $invocation
      *
      * @return array<string, mixed>|null
@@ -131,8 +120,6 @@ final readonly class CommandInterceptor implements MethodInterceptor
     }
 
     /**
-     * Read to rebuild the cache entry; with the exact $getQuery, default-valued parameters included
-     *
      * @param MethodInvocation<object> $invocation
      * @param array<string, mixed>     $getQuery
      */
@@ -142,13 +129,12 @@ final readonly class CommandInterceptor implements MethodInterceptor
             $get = $this->factory->newInstance($this->commandQuery->withoutQuery($sent));
             (new Request($this->invoker, $get))($getQuery);
         } catch (UnmatchedQuery $e) {
-            // Thrown by a write the rebuilding GET made
             $this->scope->skipUnmatched($invocation, $sent, $e, true);
         }
     }
 
     /**
-     * Each URI once, compared as the string purge() is given: its own key and a #[Purge] of itself are one purge
+     * Purges each URI once, compared by string
      *
      * @param list<AbstractUri> $uris
      *

@@ -23,9 +23,7 @@ final class StorageMemcachedModule extends AbstractModule
         parent::__construct($module);
     }
 
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     protected function configure(): void
     {

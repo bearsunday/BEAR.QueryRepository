@@ -67,7 +67,7 @@ final class RefreshTemplateValidator
     private function validate(string $methodName, Purge|Refresh $annotation): void
     {
         $template = $annotation->uri;
-        // An exploded query expression or a reserved expansion takes its keys from the value, so they are known only per request.
+        // Exploded query and reserved expansions get their keys per request
         if (preg_match('/\{(?:[?&][^}]*\*|\+)/', $template) === 1) {
             return;
         }
@@ -76,7 +76,7 @@ final class RefreshTemplateValidator
         try {
             $destination = $this->resource->newInstance($uri);
         } catch (BadRequestException) {
-            // No resource at this URI, as when a path variable picks the destination per request.
+            // A path variable picks the destination per request
             return;
         }
 
