@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - 'src/**'
+      - 'bin/gen_og.php'
       - '.github/workflows/class-diagram.yml'
   pull_request:
     paths:
       - 'src/**'
+      - 'bin/gen_og.php'
       - '.github/workflows/class-diagram.yml'
   workflow_dispatch:
 
@@ -16,7 +18,7 @@ permissions:
 
 jobs:
   class-diagram:
-    name: Generate class and package diagrams
+    name: Generate class, package, and DI object diagrams
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -51,6 +53,21 @@ jobs:
           target-repo: ${{ github.repository }}
           target-branch: ${{ github.head_ref || github.ref_name }}
           options: --hide-private
+
+      - name: Setup PHP for Ray.ObjectGrapher
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer
+
+      - name: Install Graphviz
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends graphviz
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Generate Ray.Di object graphs
+        run: php bin/gen_og.php build
 
       - name: Upload diagrams
         uses: actions/upload-artifact@v4

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e3a310d8c3c1e43ac7db21cb35c4424a",
+    "content-hash": "8ca11944ba1f68f0a9a372af2fdd7278",
     "packages": [],
     "packages-dev": [
         {
@@ -112,6 +112,60 @@
             },
             "time": "2026-12-03T16:54:54+00:00",
             "published-time": "2026-12-03T17:01:37+00:00"
+        },
+        {
+            "name": "ray/object-visual-grapher",
+            "version": "1.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/ray-di/Ray.ObjectGrapher.git",
+                "reference": "56e25c24c0f4f28b166c740a0a46b324252745c7"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/ray-di/Ray.ObjectGrapher/zipball/56e25c24c0f4f28b166c740a0a46b324252745c7",
+                "reference": "56e25c24c0f4f28b166c740a0a46b324252745c7",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.2"
+            },
+            "require-dev": {
+                "bear/package": "^1.9.6",
+                "bear/query-repository": "^1.13",
+                "bear/resource": "^1.27.0",
+                "bear/sunday": "^1.8.0",
+                "doctrine/coding-standard": "^14.0",
+                "phpmd/phpmd": "^2.6",
+                "phpstan/phpstan": "^2.0",
+                "phpunit/phpunit": "^10.5",
+                "ray/di": "^2.19.0|2.x-dev",
+                "slevomat/coding-standard": "^8.15",
+                "squizlabs/php_codesniffer": "^4.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Ray\\ObjectGrapher\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Akihito Koriyama",
+                    "email": "akihito.koriyama@gmail.com"
+                }
+            ],
+            "description": "A visual graph generator for Ray.Di object dependency graphs",
+            "support": {
+                "issues": "https://github.com/ray-di/Ray.ObjectGrapher/issues",
+                "source": "https://github.com/ray-di/Ray.ObjectGrapher/tree/1.1.0"
+            },
+            "time": "2026-07-27T00:40:34+00:00",
+            "published-time": "2026-08-20T14:49:02+00:00"
         },
         {
             "name": "smeghead/php-class-diagram",
