@@ -14,8 +14,8 @@ use function sprintf;
 /** @internal */
 final class AkamaiCacheControlHeaderSetter implements CdnCacheControlHeaderSetterInterface
 {
-    public const CDN_CACHE_CONTROL_HEADER = 'Akamai-Cache-Control';
-    public const PURGE_KEYS = 'Edge-Cache-Tag';
+    public const CDN_CACHE_CONTROL_HEADER = Header::AKAMAI_CACHE_CONTROL;
+    public const PURGE_KEYS = Header::EDGE_CACHE_TAG;
 
     #[Override]
     public function __invoke(ResourceObject $ro, int|null $sMaxAge): void

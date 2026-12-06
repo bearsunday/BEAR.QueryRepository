@@ -8,31 +8,17 @@ use BEAR\Resource\ResourceObject;
 
 interface DonutRepositoryInterface
 {
-    /**
-     * Return resource object from donut-caching
-     */
     public function get(ResourceObject $ro): ResourceObject|null;
 
     /**
-     * Create cacheable donut-caching
+     * Caches the entire donut and gives cache headers (Cdn-Cache-Control, ETag, Age)
      *
-     * The entire donut, including the donut and the hole, can be cached,
-     * and cache headers such as Cdn-Cache-Control, ETag, and Age will be given.
-     *
-     * @param ResourceObject $ro      request invoked ResourceObject
-     * @param ?int           $ttl     TTL for the donut (not for donut-hole)
-     * @param ?int           $sMaxAge TTL, used as `max-age` in CDN cache control
-     *
-     * @see https://www.computerworld.com/article/2833493/what-exactly-is-donut-caching-.html
+     * @param ?int $ttl     TTL for the donut (not for donut-hole)
+     * @param ?int $sMaxAge TTL, used as `max-age` in CDN cache control
      */
     public function putStatic(ResourceObject $ro, int|null $ttl = null, int|null $sMaxAge = null): ResourceObject;
 
-    /**
-     * Create un-cacheable donut-caching
-     *
-     * The donut and the hole can be cached individually, but not the whole donut,
-     * and cache headers such as Cdn-Cache-Control, ETag, and Age will not be given.
-     */
+    /** Caches the donut and the hole individually, not the whole, and gives no cache headers */
     public function putDonut(ResourceObject $ro, int|null $donutTtl): ResourceObject;
 
     /** @param list<string> $tags */

@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\BaseUriTag;
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
+use BEAR\QueryRepository\Internal\CacheTags;
+use BEAR\QueryRepository\Internal\GlobalServerContext;
+use BEAR\QueryRepository\Internal\TagSet;
 use BEAR\Resource\ResourceObject;
 use BEAR\Resource\Uri;
 use PHPUnit\Framework\Attributes\DataProvider;

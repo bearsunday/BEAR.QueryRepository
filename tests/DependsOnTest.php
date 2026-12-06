@@ -6,6 +6,8 @@ namespace BEAR\QueryRepository;
 
 use ArrayIterator;
 use BEAR\QueryRepository\Exception\DependsOnNotExpandable;
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
+use BEAR\QueryRepository\Internal\GlobalServerContext;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\AssistedWebContextParam;
 use BEAR\Resource\ResourceInterface;

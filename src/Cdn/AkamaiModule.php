@@ -15,9 +15,7 @@ use Ray\Di\AbstractModule;
  */
 final class AkamaiModule extends AbstractModule
 {
-    /**
-     * {@inheritDoc}
-     */
+    /** {@inheritDoc} */
     #[Override]
     protected function configure(): void
     {

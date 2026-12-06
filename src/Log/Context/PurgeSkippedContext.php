@@ -6,12 +6,7 @@ namespace BEAR\QueryRepository\Log\Context;
 
 use Koriym\SemanticLogger\AbstractContext;
 
-/**
- * Event: a write left its own key alone, and why (`reason`).
- *
- * `unmatched_query`: its query does not hold every parameter its onGet() requires, as a POST that creates an entity has
- * no id yet. Its #[Purge]/#[Refresh] still run.
- */
+/** Event: a write left its own key alone (`reason`); `unmatched_query` means its query lacks a parameter onGet() requires, #[Purge]/#[Refresh] still run */
 final class PurgeSkippedContext extends AbstractContext
 {
     public const TYPE = 'purge_skipped';

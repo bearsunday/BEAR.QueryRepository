@@ -9,10 +9,7 @@ use Koriym\SemanticLogger\AbstractContext;
 /**
  * Event: the cache backend refused an operation and the adapter swallowed it.
  *
- * `symfony/cache` adapters never throw at the application: a store that cannot be reached
- * produces a miss on the read side and `false` on the write side. Nothing this package can catch
- * ever happens, so a dead store reads exactly like a cold one - which is why the adapter's own
- * report is recorded here. What is known at this point is the pool key, not the resource URI.
+ * symfony/cache adapters never throw, so a dead store reads like a cold one; only the pool key is known here.
  */
 final class PoolErrorContext extends AbstractContext
 {

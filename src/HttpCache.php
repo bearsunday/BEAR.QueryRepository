@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\QueryRepository;
 
 use BEAR\QueryRepository\HttpCacheInterface as DeprecatedHttpCacheInterface;
+use BEAR\QueryRepository\Internal\ConditionalRequest;
 use BEAR\Resource\AbstractUri;
 use BEAR\Sunday\Extension\Transfer\HttpCacheInterface;
 use Override;
@@ -21,24 +22,14 @@ final readonly class HttpCache implements HttpCacheInterface, DeprecatedHttpCach
     ) {
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * Recorded as its own conditional_request scope: a hit is the 304 decision that no get
-     * scope ever shows. No If-None-Match presents nothing, so nothing is recorded.
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function isNotModified(array $server): bool
     {
         return $this->conditionalRequest->isNotModified($server[Header::HTTP_IF_NONE_MATCH] ?? null, $server);
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * A validator issued for another URI is not this representation's, so the request is
-     * answered in full.
-     */
+    /** {@inheritDoc} */
     #[Override]
     public function isNotModifiedFor(AbstractUri $uri, array $server): bool
     {
@@ -53,11 +44,8 @@ final readonly class HttpCache implements HttpCacheInterface, DeprecatedHttpCach
     #[Override]
     public function transfer()
     {
-        // Not covered: under CLI there is no response to set. NotModifiedResponseTest reads what
-        // a web server sends.
         // @codeCoverageIgnoreStart
-        // A cache copies the headers of a 304 onto the response it stored, so PHP's default
-        // Content-Type must stay out of it. Setting one and removing it turns the default off.
+        // Set then remove Content-Type to turn off PHP's default, which a cache would copy from the 304 onto its stored response
         header('Content-Type: text/plain');
         header_remove('Content-Type');
         foreach ($this->conditionalRequest->notModifiedHeaders() as $label => $value) {

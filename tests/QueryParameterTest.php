@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\QueryParameter;
 use PHPUnit\Framework\TestCase;
 use ReflectionFunction;
 

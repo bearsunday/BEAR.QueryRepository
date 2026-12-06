@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Interceptor\CacheInterceptor;
+use BEAR\QueryRepository\Interceptor\CommandInterceptor;
+use BEAR\QueryRepository\Internal\UnsafeMethodMatcher;
 use BEAR\Resource\ResourceInterface;
 use FakeVendor\HelloWorld\Resource\App\CaseWriter;
 use FakeVendor\HelloWorld\Resource\Page\Mx\CRPurge;

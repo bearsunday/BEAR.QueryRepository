@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
+use BEAR\QueryRepository\Internal\DevEtagSetter;
+use BEAR\QueryRepository\Internal\GlobalServerContext;
 use BEAR\Resource\ResourceInterface;
 use FakeVendor\HelloWorld\Resource\App\Code;
 use PHPUnit\Framework\TestCase;
