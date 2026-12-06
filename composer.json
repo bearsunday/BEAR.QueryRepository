@@ -88,9 +88,25 @@
         "clean": ["./vendor/bin/phpstan clear-result-cache", "./vendor/bin/psalm --clear-cache", "rm -rf tests/tmp/*.php"],
         "sa": ["./vendor/bin/psalm --show-info=true", "./vendor/bin/phpstan analyse -c phpstan.neon"],
         "metrics": ["./vendor/bin/phpmetrics --report-html=build/metrics --exclude=Exception --junit=build/junit.xml src"],
+        "diagram": ["php bin/diagram.php"],
         "phpmd": ["./vendor/bin/phpmd analyze src --format text --ruleset ./phpmd.xml"],
         "demo": ["php demo/update-snapshots.php"],
         "build": ["@cs", "@sa", "@pcov", "@metrics"]
+    },
+    "scripts-descriptions": {
+        "test": "Run PHPUnit test suite",
+        "tests": "Run coding standards, static analysis, and unit tests",
+        "coverage": "Generate test coverage report with Xdebug",
+        "pcov": "Generate test coverage report with PCOV",
+        "cs": "Check coding standards (PHPCS)",
+        "cs-fix": "Fix coding standards violations (PHPCBF)",
+        "clean": "Clear PHPStan, Psalm, and test caches",
+        "sa": "Run static analysis (Psalm and PHPStan)",
+        "metrics": "Generate PHPMetrics report in build/metrics",
+        "diagram": "Generate class/package (.puml) and Ray.Di object graph (.dot/.svg) diagrams in build/",
+        "phpmd": "Run PHP Mess Detector on src/",
+        "demo": "Update demo semantic log snapshots",
+        "build": "Run CS, static analysis, PCOV coverage, and PHPMetrics"
     },
     "extra": {
         "bamarni-bin": {
