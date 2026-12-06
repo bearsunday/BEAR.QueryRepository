@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\CacheFailure;
+use BEAR\QueryRepository\Internal\CacheLogScope;
+use BEAR\QueryRepository\Internal\ConditionalRequest;
+use BEAR\QueryRepository\Internal\ResourceStorage;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\Uri;
 use BEAR\Sunday\Provide\Transfer\ConditionalResponse;

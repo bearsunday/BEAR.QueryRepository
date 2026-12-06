@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\ResourceStorage;
 use Detection\MobileDetect;
 use LogicException;
 use Override;

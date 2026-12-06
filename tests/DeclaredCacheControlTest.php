@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace BEAR\QueryRepository;
 
 use BEAR\QueryRepository\Exception\UnstorableDeclaration;
+use BEAR\QueryRepository\Internal\DeclaredCacheControl;
+use BEAR\QueryRepository\Internal\Storability;
 use BEAR\RepositoryModule\Annotation\HttpCache;
 use BEAR\Resource\ResourceObject;
 use FakeVendor\HelloWorld\Resource\App\HttpCacheControlWithCacheable;

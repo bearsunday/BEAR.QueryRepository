@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\QueryRepository;
 
 use BEAR\QueryRepository\HttpCacheInterface as DeprecatedHttpCacheInterface;
+use BEAR\QueryRepository\Internal\ConditionalRequest;
 use BEAR\Resource\AbstractUri;
 use BEAR\Sunday\Extension\Transfer\HttpCacheInterface;
 use Override;

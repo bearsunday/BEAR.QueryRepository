@@ -4,6 +4,21 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\BaseUriTag;
+use BEAR\QueryRepository\Internal\CacheDependency;
+use BEAR\QueryRepository\Internal\CacheDependencyCollector;
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
+use BEAR\QueryRepository\Internal\CacheLogScope;
+use BEAR\QueryRepository\Internal\CacheTags;
+use BEAR\QueryRepository\Internal\DeclaredCacheControl;
+use BEAR\QueryRepository\Internal\DependsOnRows;
+use BEAR\QueryRepository\Internal\DependsOnTags;
+use BEAR\QueryRepository\Internal\DonutRepository;
+use BEAR\QueryRepository\Internal\GlobalServerContext;
+use BEAR\QueryRepository\Internal\HeaderSetter;
+use BEAR\QueryRepository\Internal\ReplacedEntry;
+use BEAR\QueryRepository\Internal\ResourceParamSources;
+use BEAR\QueryRepository\Internal\UriTemplates;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\ResourceInterface;

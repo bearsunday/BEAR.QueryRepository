@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\GlobalServerContext;
 use PHPUnit\Framework\TestCase;
 
 use function array_key_exists;

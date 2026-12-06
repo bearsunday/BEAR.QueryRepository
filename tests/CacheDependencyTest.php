@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Internal\BaseUriTag;
+use BEAR\QueryRepository\Internal\CacheDependency;
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
+use BEAR\QueryRepository\Internal\CacheTags;
+use BEAR\QueryRepository\Internal\GlobalServerContext;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\Resource\Module\HalModule;
 use BEAR\Resource\ResourceInterface;

@@ -5,6 +5,17 @@ declare(strict_types=1);
 namespace BEAR\QueryRepository;
 
 use BEAR\QueryRepository\Exception\CacheStoreException;
+use BEAR\QueryRepository\Internal\CacheDependencyCollector;
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
+use BEAR\QueryRepository\Internal\CacheLogScope;
+use BEAR\QueryRepository\Internal\CacheTags;
+use BEAR\QueryRepository\Internal\Dependencies;
+use BEAR\QueryRepository\Internal\DonutRenderer;
+use BEAR\QueryRepository\Internal\EntityTags;
+use BEAR\QueryRepository\Internal\GlobalServerContext;
+use BEAR\QueryRepository\Internal\ResourceBodyEvaluator;
+use BEAR\QueryRepository\Internal\ResourceStorage;
+use BEAR\QueryRepository\Internal\TagSet;
 use BEAR\QueryRepository\Log\Context\InvalidateContext;
 use BEAR\QueryRepository\Log\Context\SaveDonutContext;
 use BEAR\QueryRepository\Log\Context\SaveDonutViewContext;
