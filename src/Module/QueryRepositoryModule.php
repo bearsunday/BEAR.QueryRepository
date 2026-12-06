@@ -17,6 +17,7 @@ use BEAR\QueryRepository\Internal\DependsOnTags;
 use BEAR\QueryRepository\Internal\EntityTags;
 use BEAR\QueryRepository\Internal\GlobalServerContext;
 use BEAR\QueryRepository\Internal\MatchQuery;
+use BEAR\QueryRepository\Internal\PurgeAllCommand;
 use BEAR\QueryRepository\Internal\QueryRepository;
 use BEAR\QueryRepository\Internal\RefreshAnnotatedCommand;
 use BEAR\QueryRepository\Internal\ReplacedEntry;
@@ -83,6 +84,7 @@ final class QueryRepositoryModule extends AbstractModule
         $this->bind(EntityTags::class);
         $this->bind(ResourceBodyEvaluator::class);
         $this->bind(CommandScope::class);
+        $this->bind(PurgeAllCommand::class);
         $this->bind(CacheFailure::class);
         $this->bind(CacheLogScope::class);
         $this->bind(ResourceParamSources::class);

@@ -11,6 +11,7 @@ use BEAR\QueryRepository\Log\Context\CommandResultContext;
 use BEAR\QueryRepository\Log\Context\PurgeSkippedContext;
 use BEAR\RepositoryModule\Annotation\AbstractCommand;
 use BEAR\RepositoryModule\Annotation\CacheLog;
+use BEAR\RepositoryModule\Annotation\PurgeAll;
 use BEAR\Resource\Code;
 use BEAR\Resource\ResourceObject;
 use Closure;
@@ -79,6 +80,11 @@ final readonly class CommandScope
         foreach ($method->getAnnotations() as $annotation) {
             if ($annotation instanceof AbstractCommand) {
                 $annotations[] = ['class' => $annotation::class, 'uri' => $annotation->uri];
+                continue;
+            }
+
+            if ($annotation instanceof PurgeAll) {
+                $annotations[] = ['class' => PurgeAll::class];
             }
         }
 
