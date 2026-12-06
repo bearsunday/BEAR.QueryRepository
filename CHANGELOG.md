@@ -7,12 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-07
+
 ### Added
 - `#[PurgeAll]` on a write method invalidates the application key of `AppSurrogateKeyModule` after a response below 400 on the server, and is recorded in the `command` log scope. The CDN purge needs a bound `PurgerInterface`, such as the one from `FastlyModule`; the default `NullPurger` skips it. Without `AppSurrogateKeyModule` the write throws `AppSurrogateKeyNotBound` before it runs.
-
-## [1.21.0] - 2026-12-06
-
-### Added
 - `StoragePdoModule($dsnEnv, $usernameEnv, $passwordEnv, $options, $defaultLifetime, $marshallingOptions)` backed by Symfony 8.2's `PdoTagAwareAdapter`: reads are a single primary-key `SELECT`, invalidations physically delete rows via `cache_tags`, credentials are read from environment variables at runtime via `Ray\Di\EnvProvider`, and `$defaultLifetime` defaults to 8,640,000 seconds (100 days; pass `0` explicitly for no expiry). Schedule periodic `prune()` calls to reclaim orphaned `cache_tags` rows. An unreachable PDO store degrades cached GETs and throws `CacheStoreException` on direct writes.
 - `StorageRedisEnvModule($dsnEnv, $options, $defaultLifetime, $marshallingOptions)`: same Redis pool setup as `StorageRedisDsnModule`, but resolves the DSN from an environment variable at runtime via `Ray\Di\EnvProvider` so credentials are never compiled into DI bindings. Unlike `StoragePdoModule`, `$defaultLifetime` `0` or below still uses 8,640,000 seconds so every Redis key stays evictable.
 - `StorageMemcachedEnvModule($serversEnv)`: same Memcached pool setup as `StorageMemcachedModule`, resolving the server list from an environment variable at runtime via `Ray\Di\EnvProvider`.
@@ -22,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `#[DependsOn(uri: ..., key: ...)]`: `key` names the rows in the body `onGet()` returns, so `#[DependsOn(uri: 'app://self/article?id={id}', key: 'articles')]` with `$this->body['articles'] = [['id' => 1, ...], ['id' => 2, ...]]` depends on `?id=1` and `?id=2`; a row that lacks the variable is skipped, an empty list names no URI, a variable no row holds is read from the body's top level, then from the arguments, and rows that hold none of the template's variables throw `DependsOnNotExpandable`. A body or row list that can be read only once, such as a `Generator`, is left in the body as an `ArrayIterator` with every row, under the keys it yielded unless a key repeats, as with `yield from`, which leaves a list.
 
 ### Changed
+- Reorganized `src/` so public API types remain at the top level, public `*Module` classes live in `src/Module/` (keeping the `BEAR\QueryRepository` namespace via PSR-4 for full BC), `@internal` AOP interceptors moved to `BEAR\QueryRepository\Interceptor\*`, and `@internal` implementation classes moved to `BEAR\QueryRepository\Internal\*`.
 - Requires `ray/di` 2.25 or later (`EnvProvider`).
 - When `save()` returns `false` or throws on a native tag-aware adapter (such as `PdoTagAwareAdapter`), `ResourceStorage` attempts `deleteItem()` so a partial write does not leave an untagged entry behind.
 - `ResourceDonut`, `ResourceBodyEvaluator` and `RefreshAnnotatedCommand` are `@internal`: depend on the interfaces they implement and the modules that bind them. `RefreshAnnotatedCommand`'s constructor and `ResourceDonut::create()`/`refresh()` take new arguments, so code that builds them with `new` has to take them from the injector instead.
@@ -53,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `StorageMemcachedModule`: use `StorageMemcachedEnvModule` so server addresses are read from the environment at runtime instead of being bound with `toInstance()`.
 - `ResourceStorageInterface::hasEtag()`: call `validatedEntry()`. A storage of your own still has to implement it.
 - `#[EtagPool]`: nothing reads the qualifier. Remove a binding of your own.
+- `MatchQueryInterface`: internal query matching is not a public extension point; moved to `src-deprecated/` with its FQCN and DI binding retained for 1.x BC.
 
 ### Removed
 - The deprecated `HttpCacheInject`, `StorageMemcachedEtagModule`, the qualifiers `#[CacheEngine]`, `#[Memcache]` and `#[Redis]`, and the exceptions `RedisConnectionException` and `ResourceStorageUnserializeException`. Use constructor injection and `StorageMemcachedModule`.
