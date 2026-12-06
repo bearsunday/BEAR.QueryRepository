@@ -162,7 +162,8 @@ class PurgeAllTest extends TestCase
         }
 
         $this->assertFalse($this->isStored('app://self/tag-page?id=c'), 'the local pool is invalidated first');
-        $this->assertSame(['v' => 'b:1:v2'], $this->resource->get('app://self/tag-page', ['id' => 'b'])->body, 'the #[Refresh] URI is read again');
+        $this->assertTrue($this->isStored('app://self/tag-page?id=b'), 'the #[Refresh] URI is read again before the throw');
+        $this->assertSame(['v' => 'b:1:v2'], $this->resource->get('app://self/tag-page', ['id' => 'b'])->body);
     }
 
     private function boot(bool $withKey, PurgerInterface $purger): void
