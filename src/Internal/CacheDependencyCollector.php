@@ -35,22 +35,26 @@ final readonly class CacheDependencyCollector
     /** Materializes each child first: __toString() memoizes the run, __invoke() would execute the child again */
     public function collect(ResourceObject $ro): void
     {
-        $dependencies = $this->begin(new TagSet());
-        $this->declared($ro);
-        foreach (EmbeddedRequests::of($ro) as $request) {
-            $this->materialize($request);
-            $child = $request->resourceObject;
-            $this->depends($ro, $child, $dependencies->read($child));
-        }
+        $this->dependsOnTags->storing($ro, function () use ($ro): void {
+            $dependencies = $this->begin(new TagSet());
+            $this->declared($ro);
+            foreach (EmbeddedRequests::of($ro) as $request) {
+                $this->materialize($request);
+                $child = $request->resourceObject;
+                $this->depends($ro, $child, $dependencies->read($child));
+            }
+        });
     }
 
     public function materials(ResourceObject $ro, Dependencies $dependencies): void
     {
-        $this->declared($ro);
-        foreach (EmbeddedRequests::of($ro) as $request) {
-            $child = $request->resourceObject;
-            $this->depends($ro, $child, $dependencies->embedded($child));
-        }
+        $this->dependsOnTags->storing($ro, function () use ($ro, $dependencies): void {
+            $this->declared($ro);
+            foreach (EmbeddedRequests::of($ro) as $request) {
+                $child = $request->resourceObject;
+                $this->depends($ro, $child, $dependencies->embedded($child));
+            }
+        });
     }
 
     /** A #[ResourceParam] resource is gone by now, so the dependency is built from its URI */

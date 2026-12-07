@@ -14,11 +14,15 @@ use BEAR\Resource\Exception\SchemeException;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use BEAR\Resource\Uri;
+use Closure;
 use ReflectionClass;
 use ReflectionMethod;
 
 use function array_keys;
+use function array_map;
+use function array_merge;
 use function array_values;
+use function in_array;
 use function is_array;
 use function method_exists;
 use function serialize;
@@ -37,6 +41,9 @@ final class DependsOnTags
 
     /** @var array<class-string, list<DependsOn>> */
     private array $onGet = [];
+
+    /** @var array<string, ResourceObject|true> by URI, the resource being stored, read from the body it returned, or true while it is run; neither is run again */
+    private array $inProgress = [];
 
     public function __construct(
         private readonly DependsOnRows $rows,
@@ -58,6 +65,27 @@ final class DependsOnTags
         $visited = [(string) $ro->uri => true];
 
         return new TagSet($this->tags($this->fromResult($ro, $onGet), $visited));
+    }
+
+    /**
+     * While $collect runs, a dependency on $ro is read from the body $ro returned.
+     *
+     * @param Closure(): void $collect
+     */
+    public function storing(ResourceObject $ro, Closure $collect): void
+    {
+        $uri = (string) $ro->uri;
+        $outer = $this->inProgress[$uri] ?? null;
+        $this->inProgress[$uri] = $ro;
+        try {
+            $collect();
+        } finally {
+            if ($outer === null) {
+                unset($this->inProgress[$uri]);
+            } else {
+                $this->inProgress[$uri] = $outer;
+            }
+        }
     }
 
     /**
@@ -85,7 +113,8 @@ final class DependsOnTags
     }
 
     /**
-     * The keys of the URI's stored entry; without one, what its #[DependsOn] and #[Embed] name from its query, without running it
+     * The keys of the URI's stored entry; without one, what its #[DependsOn] and #[Embed] name from its query, or from its body while it is stored.
+     * A declaration that names nothing from the query needs the body: the URI is then run, and stored when it is #[Cacheable].
      *
      * @param array<string, true> $visited
      *
@@ -108,10 +137,34 @@ final class DependsOnTags
             return [];
         }
 
-        $onGet = $this->onGet[$ro::class] ??= $this->declarations($ro);
-        $declared = $onGet === [] ? [] : $this->fromResult($ro, $onGet);
+        $inProgress = $this->inProgress[(string) $ro->uri] ?? null;
+        if ($inProgress instanceof ResourceObject) {
+            $ro = $inProgress;
+        }
 
-        return $this->tags([...$declared, ...$this->embedded($ro)], $visited);
+        $onGet = $this->onGet[$ro::class] ??= $this->declarations($ro);
+        $expanded = $this->expanded($ro, $onGet);
+        if (in_array([], $expanded, true) && $inProgress === null) {
+            $ro = $this->run((string) $ro->uri);
+            $state = $this->storage->get($ro->uri);
+            if ($state instanceof ResourceState) {
+                return TagSet::ofHeaders($state->headers)->toArray();
+            }
+
+            $expanded = $this->expanded($ro, $onGet);
+        }
+
+        return $this->tags([...array_merge(...$expanded), ...$this->embedded($ro)], $visited);
+    }
+
+    private function run(string $uri): ResourceObject
+    {
+        $this->inProgress[$uri] = true;
+        try {
+            return $this->resource->get($uri);
+        } finally {
+            unset($this->inProgress[$uri]);
+        }
     }
 
     /** @return list<string> the URIs BEAR.Resource embeds from the #[Embed] on onGet(): every _self, and the last under each other rel */
@@ -157,15 +210,21 @@ final class DependsOnTags
      */
     private function fromResult(ResourceObject $ro, array $declarations): array
     {
+        return array_merge(...$this->expanded($ro, $declarations));
+    }
+
+    /**
+     * @param list<DependsOn> $declarations
+     *
+     * @return list<list<string>> the URIs of each declaration
+     */
+    private function expanded(ResourceObject $ro, array $declarations): array
+    {
         $onGet = OnGetParameters::of($ro);
         $source = sprintf('%s onGet()', (string) $ro->uri);
         $expansion = new DependsOnExpansion($this->uriTemplates, $source, is_array($ro->body) ? $ro->body : [], $this->arguments($ro, $onGet), $onGet->names(), array_keys($onGet->bound()));
-        $uris = [];
-        foreach ($declarations as $dependsOn) {
-            $uris = [...$uris, ...$expansion->uris($dependsOn, $this->rows->of($ro, $dependsOn->key))];
-        }
 
-        return $uris;
+        return array_map(fn (DependsOn $dependsOn): array => $expansion->uris($dependsOn, $this->rows->of($ro, $dependsOn->key)), $declarations);
     }
 
     /** @return array<string, mixed> the onGet() arguments read back from the query and the defaults */
