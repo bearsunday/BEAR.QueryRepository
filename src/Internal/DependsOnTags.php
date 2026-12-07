@@ -34,6 +34,7 @@ use function uri_template;
 /**
  * The tag of each URI a resource's #[DependsOn] declarations expand to, and the tags that URI depends on in turn; a class's declarations are read once
  *
+ * @psalm-type Returned = array{keys: list<string>, declared: list<string>, embedded: list<string>}
  * @internal
  */
 final class DependsOnTags
@@ -43,7 +44,7 @@ final class DependsOnTags
     /** @var array<class-string, list<DependsOn>> */
     private array $onGet = [];
 
-    /** @var array<string, ResourceObject|true> by locator, the resource being stored, read from the response it returned, or true while it is run; neither is run again */
+    /** @var array<string, Returned|true> by locator, what a resource being stored returned, or true while it is run; neither is run again */
     private array $inProgress = [];
 
     /** @var array<string, ResourceObject> by locator, what each URI run returned */
@@ -68,15 +69,19 @@ final class DependsOnTags
             return null;
         }
 
-        return $this->walk(function () use ($ro, $onGet): TagSet {
-            $visited = [$this->identityFactory->locator($ro->uri) => true];
+        $id = $this->identityFactory->locator($ro->uri);
+        $returned = $this->inProgress[$id] ?? null;
+        $uris = is_array($returned) ? $returned['declared'] : $this->fromResult($ro, $onGet);
 
-            return new TagSet($this->tags($this->fromResult($ro, $onGet), $visited));
+        return $this->walk(function () use ($id, $uris): TagSet {
+            $visited = [$id => true];
+
+            return new TagSet($this->tags($uris, $visited));
         });
     }
 
     /**
-     * While $collect runs, a dependency on $ro is read from the response $ro returned, kept as it was when $collect starts.
+     * What $ro returned is read before $collect runs, as rendering can change the body; until $collect returns, declared($ro) and a dependency on $ro read that.
      *
      * @param Closure(): T $collect
      *
@@ -88,7 +93,7 @@ final class DependsOnTags
     {
         $id = $this->identityFactory->locator($ro->uri);
         $outer = $this->inProgress[$id] ?? null;
-        $this->inProgress[$id] = clone $ro;
+        $this->inProgress[$id] = $this->returned($ro);
         try {
             return $this->walk($collect);
         } finally {
@@ -157,8 +162,8 @@ final class DependsOnTags
     private function dependenciesOf(string $uri, string $id, array &$visited): array
     {
         $inProgress = $this->inProgress[$id] ?? null;
-        if ($inProgress instanceof ResourceObject && method_exists($inProgress, 'onGet')) {
-            return $this->dependenciesOfResponse($inProgress, $visited);
+        if (is_array($inProgress)) {
+            return $this->dependenciesOfReturned($inProgress, $visited);
         }
 
         try {
@@ -220,21 +225,31 @@ final class DependsOnTags
             return TagSet::ofHeaders($state->headers)->toArray();
         }
 
-        return $this->dependenciesOfResponse($ran, $visited);
+        return $this->dependenciesOfReturned($this->returned($ran), $visited);
+    }
+
+    /** @return Returned the keys of the response and the URIs its #[DependsOn] and #[Embed] name */
+    private function returned(ResourceObject $ro): array
+    {
+        $keys = TagSet::ofHeaders($ro->headers)->toArray();
+        if (! method_exists($ro, 'onGet')) {
+            return ['keys' => $keys, 'declared' => [], 'embedded' => []];
+        }
+
+        $onGet = $this->onGet[$ro::class] ??= $this->declarations($ro);
+
+        return ['keys' => $keys, 'declared' => $this->fromResult($ro, $onGet), 'embedded' => $this->embedded($ro)];
     }
 
     /**
-     * The keys of a response and what its body names
-     *
+     * @param Returned            $returned
      * @param array<string, true> $visited
      *
      * @return list<string>
      */
-    private function dependenciesOfResponse(ResourceObject $ro, array &$visited): array
+    private function dependenciesOfReturned(array $returned, array &$visited): array
     {
-        $onGet = $this->onGet[$ro::class] ??= $this->declarations($ro);
-
-        return [...TagSet::ofHeaders($ro->headers)->toArray(), ...$this->tags([...$this->fromResult($ro, $onGet), ...$this->embedded($ro)], $visited)];
+        return [...$returned['keys'], ...$this->tags([...$returned['declared'], ...$returned['embedded']], $visited)];
     }
 
     private function run(string $id, string $uri): ResourceObject

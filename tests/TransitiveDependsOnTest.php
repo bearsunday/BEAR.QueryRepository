@@ -289,6 +289,27 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertFalse($this->isStored($dependent));
     }
 
+    /** @return array<string, array{0: string, 1: string, 2: string}> the URI read, the one stored while it is, and a write the first depends on */
+    public static function returnedBodyProvider(): array
+    {
+        $t = 'app://self/transitive';
+
+        return [
+            'object-body-child, rendered after object-body-parent rewrites its row' => ["{$t}/object-body-parent?id=1", "{$t}/object-body-child?id=1", "{$t}/c?id=object-1"],
+            'generator-y, run while generator-x, which returns a generator, is stored' => ["{$t}/generator-x?id=1", "{$t}/generator-y?id=1", "{$t}/c?id=generator-1"],
+        ];
+    }
+
+    #[DataProvider('returnedBodyProvider')]
+    public function testAResourceBeingStoredIsReadFromTheBodyItReturned(string $uri, string $dependent, string $write): void
+    {
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($dependent));
+
+        $this->repository->purge(new Uri($write));
+        $this->assertFalse($this->isStored($dependent));
+    }
+
     /** BEAR.Resource replaces an embed with the next one under the same rel */
     public function testAnEmbedReplacedUnderItsRelIsNotADependency(): void
     {
