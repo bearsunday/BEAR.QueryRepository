@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Exception\CacheStoreException;
 use BEAR\QueryRepository\Internal\CacheIdentityFactory;
 use BEAR\QueryRepository\Internal\GlobalServerContext;
 use BEAR\Resource\Method;
@@ -17,12 +18,17 @@ use FakeVendor\HelloWorld\Resource\App\Transitive\PrivateA;
 use FakeVendor\HelloWorld\Resource\App\Transitive\PrivateB;
 use FakeVendor\HelloWorld\Resource\App\Transitive\QueryOrderParent;
 use FakeVendor\HelloWorld\Resource\App\Transitive\SelfEmbed;
+use FakeVendor\HelloWorld\Resource\App\Transitive\ThrowMid;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\Injector;
 use RuntimeException;
 
 use function explode;
+use function restore_error_handler;
+use function set_error_handler;
+
+use const E_USER_WARNING;
 
 /** A resource that #[DependsOn] a URI also depends on what that URI depends on */
 class TransitiveDependsOnTest extends TestCase
@@ -231,6 +237,27 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertSame([2, 2], [PrivateA::$runs, PrivateB::$runs], 'the next GETs must run private-a and private-b again');
     }
 
+    public function testAStoreFailureADependencyThrowsDegradesTheGet(): void
+    {
+        $uri = 'app://self/transitive/throw-top?id=' . ThrowMid::STORE_FAILURE;
+        $warnings = [];
+        set_error_handler(static function (int $errno, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        }, E_USER_WARNING);
+        try {
+            $ro = $this->resource->get($uri);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame(200, $ro->code);
+        $this->assertCount(1, $warnings);
+        $this->assertStringStartsWith(CacheStoreException::class . ': throw-mid ' . ThrowMid::STORE_FAILURE, $warnings[0]);
+        $this->assertFalse($this->isStored($uri));
+    }
+
     /** Once its donut is stored, donut-mid answers without running onGet(), so the keys stored with the donut are read */
     public function testADependencyWhoseDonutIsStoredGivesTheKeysOfTheDonut(): void
     {
@@ -241,6 +268,19 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertTrue($this->isStored($uri));
 
         $this->repository->purge(new Uri('app://self/transitive/c?id=donut-1'));
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    /** The donut of donut-parent is saved without the tags of donut-child, which it embeds */
+    public function testAStoredDonutGivesWhatItEmbeds(): void
+    {
+        $uri = 'app://self/transitive/donut-parent-top?id=1';
+        $this->resource->get('app://self/transitive/donut-parent?id=1');
+        $this->resource->get($uri);
+        $this->assertSame(1, DonutParent::$runs);
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/donut-child?id=1'));
         $this->assertFalse($this->isStored($uri));
     }
 
