@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Internal;
 
-use BEAR\QueryRepository\UriTagInterface;
-use BEAR\Resource\Uri;
 use Stringable;
 
 use function array_is_list;
@@ -33,27 +31,22 @@ final readonly class UriTemplates
     private const EXPRESSION = '/\{([+#.\/;?&]?)([^}]+)\}/';
     private const MODIFIER = '/(\*|:\d+)$/';
 
-    public function __construct(
-        private UriTagInterface $uriTag,
-    ) {
-    }
-
     /**
      * @param array<array-key, mixed> $values
      *
-     * @return list<string> the tag of each URI the template expands to
+     * @return list<string> each URI the template expands to
      */
-    public function tags(string $template, array $values): array
+    public function uris(string $template, array $values): array
     {
-        $tags = [];
+        $uris = [];
         foreach ($this->variableSets($template, $values) as $variables) {
-            $tag = $this->tag($template, $variables);
-            if ($tag !== null) {
-                $tags[] = $tag;
+            $uri = $this->uri($template, $variables);
+            if ($uri !== null) {
+                $uris[] = $uri;
             }
         }
 
-        return $tags;
+        return $uris;
     }
 
     /**
@@ -92,7 +85,7 @@ final readonly class UriTemplates
      *
      * @return string|null null when a variable is null
      */
-    private function tag(string $template, array $values): string|null
+    private function uri(string $template, array $values): string|null
     {
         $variables = [];
         foreach ($this->variables($template) as $variable) {
@@ -105,7 +98,7 @@ final readonly class UriTemplates
             $variables[$variable] = $value instanceof Stringable ? (string) $value : $value;
         }
 
-        return ($this->uriTag)(new Uri(uri_template($template, $variables)));
+        return uri_template($template, $variables);
     }
 
     /** @return list<string> */

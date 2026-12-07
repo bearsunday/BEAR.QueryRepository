@@ -4,18 +4,29 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Internal;
 
+use BEAR\QueryRepository\ResourceState;
+use BEAR\QueryRepository\ResourceStorageInterface;
+use BEAR\QueryRepository\UriTagInterface;
 use BEAR\RepositoryModule\Annotation\DependsOn;
+use BEAR\Resource\Annotation\Embed;
+use BEAR\Resource\Exception\ResourceNotFoundException;
+use BEAR\Resource\Exception\SchemeException;
+use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
+use BEAR\Resource\Uri;
 use ReflectionClass;
 
 use function array_keys;
 use function array_values;
 use function is_array;
+use function method_exists;
 use function serialize;
 use function sprintf;
+use function str_starts_with;
+use function uri_template;
 
 /**
- * The tag of each URI a resource's #[DependsOn] declarations expand to; a class's declarations are read once
+ * The tag of each URI a resource's #[DependsOn] declarations expand to, and the tags that URI depends on in turn; a class's declarations are read once
  *
  * @internal
  */
@@ -27,6 +38,9 @@ final class DependsOnTags
     public function __construct(
         private readonly DependsOnRows $rows,
         private readonly UriTemplates $uriTemplates,
+        private readonly UriTagInterface $uriTag,
+        private readonly ResourceInterface $resource,
+        private readonly ResourceStorageInterface $storage,
     ) {
     }
 
@@ -34,8 +48,82 @@ final class DependsOnTags
     public function declared(ResourceObject $ro): TagSet|null
     {
         $onGet = $this->onGet[$ro::class] ??= $this->declarations($ro);
+        if ($onGet === []) {
+            return null;
+        }
 
-        return $onGet === [] ? null : new TagSet($this->fromResult($ro, $onGet));
+        $visited = [($this->uriTag)($ro->uri) => true];
+
+        return new TagSet($this->tags($this->fromResult($ro, $onGet), $visited));
+    }
+
+    /**
+     * @param list<string>        $uris
+     * @param array<string, true> $visited the tags of the URIs whose dependencies are already read, so a cycle ends
+     *
+     * @return list<string>
+     */
+    private function tags(array $uris, array &$visited): array
+    {
+        $tags = [];
+        foreach ($uris as $uri) {
+            $tag = ($this->uriTag)(new Uri($uri));
+            $tags[] = $tag;
+            if (isset($visited[$tag])) {
+                continue;
+            }
+
+            $visited[$tag] = true;
+            $tags = [...$tags, ...$this->dependenciesOf($uri, $visited)];
+        }
+
+        return $tags;
+    }
+
+    /**
+     * The keys of the URI's stored entry; without one, what its #[DependsOn] and #[Embed] name from its query, without running it
+     *
+     * @param array<string, true> $visited
+     *
+     * @return list<string>
+     */
+    private function dependenciesOf(string $uri, array &$visited): array
+    {
+        try {
+            $ro = $this->resource->newInstance($uri);
+        } catch (ResourceNotFoundException | SchemeException) {
+            return [];
+        }
+
+        $state = $this->storage->get($ro->uri);
+        if ($state instanceof ResourceState) {
+            return TagSet::ofHeaders($state->headers)->toArray();
+        }
+
+        if (! method_exists($ro, 'onGet')) {
+            return [];
+        }
+
+        $onGet = $this->onGet[$ro::class] ??= $this->declarations($ro);
+        $declared = $onGet === [] ? [] : $this->fromResult($ro, $onGet);
+
+        return $this->tags([...$declared, ...$this->embedded($ro)], $visited);
+    }
+
+    /** @return list<string> the URIs the #[Embed] on onGet() expand to, as BEAR.Resource expands them with the arguments */
+    private function embedded(ResourceObject $ro): array
+    {
+        $arguments = $this->arguments($ro, OnGetParameters::of($ro));
+        $embeds = [];
+        for ($ref = new ReflectionClass($ro); $ref !== false && $ref->hasMethod('onGet'); $ref = $ref->getParentClass()) {
+            foreach ($ref->getMethod('onGet')->getAttributes(Embed::class) as $attribute) {
+                $embed = $attribute->newInstance();
+                $src = str_starts_with($embed->src, '/') ? "{$ro->uri->scheme}://{$ro->uri->host}{$embed->src}" : $embed->src;
+                $embeds[$embed->rel] ??= uri_template($src, $arguments);
+            }
+        }
+
+        return array_values($embeds);
     }
 
     /** @return list<DependsOn> the declarations on onGet(), including an onGet() the class overrides, each URI and key once */
@@ -55,11 +143,24 @@ final class DependsOnTags
     /**
      * @param list<DependsOn> $declarations
      *
-     * @return list<string>
+     * @return list<string> the URIs
      */
     private function fromResult(ResourceObject $ro, array $declarations): array
     {
         $onGet = OnGetParameters::of($ro);
+        $source = sprintf('%s onGet()', (string) $ro->uri);
+        $expansion = new DependsOnExpansion($this->uriTemplates, $source, is_array($ro->body) ? $ro->body : [], $this->arguments($ro, $onGet), $onGet->names(), array_keys($onGet->bound()));
+        $uris = [];
+        foreach ($declarations as $dependsOn) {
+            $uris = [...$uris, ...$expansion->uris($dependsOn, $this->rows->of($ro, $dependsOn->key))];
+        }
+
+        return $uris;
+    }
+
+    /** @return array<string, mixed> the onGet() arguments read back from the query and the defaults */
+    private function arguments(ResourceObject $ro, OnGetParameters $onGet): array
+    {
         $query = $ro->uri->query;
         $arguments = [];
         foreach ($onGet->all() as $parameter) {
@@ -75,13 +176,6 @@ final class DependsOnTags
             }
         }
 
-        $source = sprintf('%s onGet()', (string) $ro->uri);
-        $expansion = new DependsOnExpansion($this->uriTemplates, $source, is_array($ro->body) ? $ro->body : [], $arguments, $onGet->names(), array_keys($onGet->bound()));
-        $tags = [];
-        foreach ($declarations as $dependsOn) {
-            $tags = [...$tags, ...$expansion->tags($dependsOn, $this->rows->of($ro, $dependsOn->key))];
-        }
-
-        return $tags;
+        return $arguments;
     }
 }

@@ -54,7 +54,7 @@ final readonly class DependsOnExpansion
      *
      * @return list<string>
      */
-    public function tags(DependsOn $dependsOn, array $rows): array
+    public function uris(DependsOn $dependsOn, array $rows): array
     {
         $template = $dependsOn->uri;
         $variables = $this->uriTemplates->variables($template);
@@ -67,12 +67,12 @@ final readonly class DependsOnExpansion
         if ($rows === []) {
             $named = $dependsOn->key === null && $this->missing($variables, $fallback, $outside + $given) === null;
 
-            return $named ? $this->uriTemplates->tags($template, $fallback) : [];
+            return $named ? $this->uriTemplates->uris($template, $fallback) : [];
         }
 
         $this->throwUnlessRowsHoldAVariable($dependsOn, $variables, $carried, $rows);
 
-        $tags = [];
+        $uris = [];
         $missing = '';
         $expanded = false;
         foreach ($rows as $i => $row) {
@@ -84,14 +84,14 @@ final readonly class DependsOnExpansion
             }
 
             $expanded = true;
-            $tags = [...$tags, ...$this->uriTemplates->tags($template, $values)];
+            $uris = [...$uris, ...$this->uriTemplates->uris($template, $values)];
         }
 
         if (! $expanded) {
             throw new DependsOnNotExpandable($this->source, $this->declaration($template), $missing);
         }
 
-        return $tags;
+        return $uris;
     }
 
     /**

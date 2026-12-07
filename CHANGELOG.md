@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `#[PurgeAll]` on a write method invalidates the application key of `AppSurrogateKeyModule` after a response below 400 on the server, and is recorded in the `command` log scope. The CDN purge needs a bound `PurgerInterface`, such as the one from `FastlyModule`; the default `NullPurger` skips it. Without `AppSurrogateKeyModule` the write throws `AppSurrogateKeyNotBound` before it runs.
 
+### Changed
+- `#[DependsOn]` is transitive: an entry also carries the tags of what its dependencies depend on, so a write to any of them invalidates it. A dependency that is not stored is not run; what its `#[DependsOn]` and `#[Embed]` name from its query is used.
+
 ## [1.21.0] - 2026-12-06
 
 ### Added

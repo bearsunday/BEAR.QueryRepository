@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace BEAR\QueryRepository;
+
+use BEAR\QueryRepository\Internal\CacheIdentityFactory;
+use BEAR\QueryRepository\Internal\GlobalServerContext;
+use BEAR\Resource\ResourceInterface;
+use BEAR\Resource\Uri;
+use FakeVendor\HelloWorld\Resource\App\Transitive\C;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Ray\Di\Injector;
+
+use function explode;
+
+/** A resource that #[DependsOn] a URI also depends on what that URI depends on */
+class TransitiveDependsOnTest extends TestCase
+{
+    private ResourceInterface $resource;
+    private QueryRepositoryInterface $repository;
+
+    protected function setUp(): void
+    {
+        $injector = new Injector(ModuleFactory::getInstance('FakeVendor\HelloWorld'), __DIR__ . '/tmp');
+        $this->repository = $injector->getInstance(QueryRepositoryInterface::class);
+        $this->resource = $injector->getInstance(ResourceInterface::class);
+        C::$runs = 0;
+
+        parent::setUp();
+    }
+
+    /** @return array<string, array{0: list<string>, 1: string, 2: string, 3: string}> the URIs read in order, the one checked, a write it depends on, a write it does not */
+    public static function chainProvider(): array
+    {
+        $t = 'app://self/transitive';
+
+        return [
+            'a -> b -> c' => [["{$t}/c?id=1", "{$t}/b?id=1", "{$t}/a?id=1"], "{$t}/a?id=1", "{$t}/c?id=1", "{$t}/c?id=2"],
+            'd -> a -> b -> c' => [["{$t}/c?id=1", "{$t}/b?id=1", "{$t}/a?id=1", "{$t}/d?id=1"], "{$t}/d?id=1", "{$t}/c?id=1", "{$t}/c?id=2"],
+            'top -> left -> c and top -> right -> b -> c' => [["{$t}/c?id=1", "{$t}/b?id=1", "{$t}/left?id=1", "{$t}/right?id=1", "{$t}/top?id=1"], "{$t}/top?id=1", "{$t}/c?id=1", "{$t}/c?id=2"],
+            'x -> y -> x, y -> c' => [["{$t}/c?id=1", "{$t}/y?id=1", "{$t}/x?id=1"], "{$t}/x?id=1", "{$t}/c?id=1", "{$t}/c?id=2"],
+            'y -> x -> y, y -> c' => [["{$t}/c?id=1", "{$t}/x?id=1", "{$t}/y?id=1"], "{$t}/y?id=1", "{$t}/c?id=1", "{$t}/c?id=2"],
+            'agent-product -> product, which embeds stock -> product' => [["{$t}/product?id=p1", "{$t}/agent-product?id=p1"], "{$t}/agent-product?id=p1", "{$t}/stock?id=p1", "{$t}/stock?id=p2"],
+            'products under key: -> product, which embeds stock' => [["{$t}/product?id=p1", "{$t}/product?id=p2", "{$t}/products"], "{$t}/products", "{$t}/stock?id=p2", "{$t}/stock?id=p3"],
+            'rows under key: -> b -> c' => [["{$t}/b?id=1", "{$t}/b?id=2", "{$t}/rows"], "{$t}/rows", "{$t}/c?id=2", "{$t}/c?id=3"],
+            '{codes*} -> b -> c' => [["{$t}/b?id=1", "{$t}/b?id=2", "{$t}/codes"], "{$t}/codes", "{$t}/c?id=2", "{$t}/c?id=3"],
+            'body-top -> body-mid -> c named by its body' => [["{$t}/body-mid?id=1", "{$t}/body-top?id=1"], "{$t}/body-top?id=1", "{$t}/c?id=c-1", "{$t}/c?id=1"],
+        ];
+    }
+
+    /** @param list<string> $reads */
+    #[DataProvider('chainProvider')]
+    public function testAWriteToADependencyOfADependencyInvalidatesTheResource(array $reads, string $uri, string $write, string $other): void
+    {
+        foreach ($reads as $read) {
+            $this->resource->get($read);
+        }
+
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri($other));
+        $this->assertTrue($this->isStored($uri), "a write to {$other} must not invalidate {$uri}");
+
+        $this->repository->purge(new Uri($write));
+        $this->assertFalse($this->isStored($uri), "a write to {$write} must invalidate {$uri}");
+    }
+
+    /** @return array<string, array{0: string, 1: string}> */
+    public static function unstoredProvider(): array
+    {
+        $t = 'app://self/transitive';
+
+        return [
+            'a -> b -> c' => ["{$t}/a?id=1", "{$t}/c?id=1"],
+            'd -> a -> b -> c' => ["{$t}/d?id=1", "{$t}/c?id=1"],
+            'x -> y -> x, y -> c' => ["{$t}/x?id=1", "{$t}/c?id=1"],
+            'rows under key: -> b -> c' => ["{$t}/rows", "{$t}/c?id=2"],
+            'agent-product -> product, which embeds stock' => ["{$t}/agent-product?id=p1", "{$t}/stock?id=p1"],
+            'products under key: -> product, which embeds stock' => ["{$t}/products", "{$t}/stock?id=p2"],
+            'catalog -> products under key: -> product, which embeds stock' => ["{$t}/catalog", "{$t}/stock?id=p2"],
+            'body-top -> body-mid -> c named by its body' => ["{$t}/body-top?id=1", "{$t}/c?id=c-1"],
+        ];
+    }
+
+    /** A dependency that is not stored is not run: what its #[DependsOn] and #[Embed] name from its query is read */
+    #[DataProvider('unstoredProvider')]
+    public function testADependencyThatIsNotStoredIsReadFromItsDeclarations(string $uri, string $write): void
+    {
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($uri));
+        $this->assertSame(0, C::$runs);
+
+        $this->repository->purge(new Uri($write));
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    public function testTheEntryCarriesTheTagsOfEachDependency(): void
+    {
+        $this->resource->get('app://self/transitive/c?id=1');
+        $this->resource->get('app://self/transitive/b?id=1');
+        $a = $this->resource->get('app://self/transitive/a?id=1');
+
+        $keys = explode(' ', $a->headers[Header::SURROGATE_KEY] ?? '');
+        $this->assertContains($this->tag('app://self/transitive/b?id=1'), $keys);
+        $this->assertContains($this->tag('app://self/transitive/c?id=1'), $keys);
+    }
+
+    private function isStored(string $uri): bool
+    {
+        return $this->repository->get(new Uri($uri)) !== null;
+    }
+
+    private function tag(string $uri): string
+    {
+        return (new UriTag(new CacheIdentityFactory(new GlobalServerContext())))(new Uri($uri));
+    }
+}
