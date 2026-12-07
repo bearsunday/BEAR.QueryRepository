@@ -149,9 +149,6 @@ final class DependsOnTags
     /**
      * What a resource being stored names from the body it returned; otherwise the keys of the URI's stored entry, or without one,
      * what its #[DependsOn] and #[Embed] name from its query.
-     * A declaration that names nothing from the query needs the body: the keys of its stored donut are read, as a donut answers
-     * without running onGet() and renders what it embeds again; without one, the URI is run, and stored when it is #[Cacheable].
-     * When the run does not store it, what its body names and the keys of its response are read.
      *
      * @param array<string, true> $visited
      *
@@ -177,16 +174,44 @@ final class DependsOnTags
             return TagSet::ofHeaders($state->headers)->toArray();
         }
 
+        return $this->dependenciesFromQuery($ro, $id, $visited);
+    }
+
+    /**
+     * What the #[DependsOn] and #[Embed] of a URI that is not stored name from its query; while the URI is run, a declaration
+     * that names nothing from the query is left out.
+     *
+     * @param array<string, true> $visited
+     *
+     * @return list<string>
+     */
+    private function dependenciesFromQuery(ResourceObject $ro, string $id, array &$visited): array
+    {
         if (! method_exists($ro, 'onGet')) {
             return [];
         }
 
         $onGet = $this->onGet[$ro::class] ??= $this->declarations($ro);
         $expanded = $this->expanded($ro, $onGet);
-        if (! in_array([], $expanded, true) || $inProgress === true) {
+        if (! in_array([], $expanded, true) || ($this->inProgress[$id] ?? null) === true) {
             return $this->tags([...array_merge(...$expanded), ...$this->embedded($ro)], $visited);
         }
 
+        return $this->dependenciesFromBody($ro, $id, $onGet, $visited);
+    }
+
+    /**
+     * A declaration that names nothing from the query needs the body: the keys of its stored donut are read, as a donut answers
+     * without running onGet() and renders what it embeds again; without one, the URI is run, and stored when it is #[Cacheable].
+     * When the run does not store it, what its body names and the keys of its response are read.
+     *
+     * @param list<DependsOn>     $onGet
+     * @param array<string, true> $visited
+     *
+     * @return list<string>
+     */
+    private function dependenciesFromBody(ResourceObject $ro, string $id, array $onGet, array &$visited): array
+    {
         $donut = $this->storage->getDonut($ro->uri);
         if ($donut instanceof ResourceDonut) {
             return [...$donut->getStorageTags(), ...$this->tags($this->embedded($ro), $visited)];
