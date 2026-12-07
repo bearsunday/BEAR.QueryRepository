@@ -268,6 +268,27 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertFalse($this->isStored($child));
     }
 
+    /** @return array<string, array{0: string, 1: string, 2: string}> the URI read, the one stored while it is, and the key the first sets itself */
+    public static function beingStoredProvider(): array
+    {
+        $t = 'app://self/transitive';
+
+        return [
+            'body-child, embedded while body-parent is stored' => ["{$t}/body-parent?id=1", "{$t}/body-child?id=1", 'body-parent-key'],
+            'donut-child, rendered while the donut of donut-parent is stored' => ["{$t}/donut-parent?id=1", "{$t}/donut-child?id=1", 'donut-parent-key'],
+        ];
+    }
+
+    #[DataProvider('beingStoredProvider')]
+    public function testAResourceBeingStoredGivesTheKeysOfItsResponse(string $uri, string $dependent, string $key): void
+    {
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($dependent));
+
+        $this->storage->invalidateTags([$key]);
+        $this->assertFalse($this->isStored($dependent));
+    }
+
     /** BEAR.Resource replaces an embed with the next one under the same rel */
     public function testAnEmbedReplacedUnderItsRelIsNotADependency(): void
     {

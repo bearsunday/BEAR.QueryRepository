@@ -43,7 +43,7 @@ final class DependsOnTags
     /** @var array<class-string, list<DependsOn>> */
     private array $onGet = [];
 
-    /** @var array<string, ResourceObject|true> by locator, the resource being stored, read from the body it returned, or true while it is run; neither is run again */
+    /** @var array<string, ResourceObject|true> by locator, the resource being stored, read from the response it returned, or true while it is run; neither is run again */
     private array $inProgress = [];
 
     /** @var array<string, ResourceObject> by locator, what each URI run returned */
@@ -76,7 +76,7 @@ final class DependsOnTags
     }
 
     /**
-     * While $collect runs, a dependency on $ro is read from the body $ro returned, kept as it was when $collect starts.
+     * While $collect runs, a dependency on $ro is read from the response $ro returned, kept as it was when $collect starts.
      *
      * @param Closure(): T $collect
      *
@@ -147,7 +147,7 @@ final class DependsOnTags
     }
 
     /**
-     * What a resource being stored names from the body it returned; otherwise the keys of the URI's stored entry, or without one,
+     * What a resource being stored gives from the response it returned; otherwise the keys of the URI's stored entry, or without one,
      * what its #[DependsOn] and #[Embed] name from its query.
      *
      * @param array<string, true> $visited
@@ -158,9 +158,7 @@ final class DependsOnTags
     {
         $inProgress = $this->inProgress[$id] ?? null;
         if ($inProgress instanceof ResourceObject && method_exists($inProgress, 'onGet')) {
-            $onGet = $this->onGet[$inProgress::class] ??= $this->declarations($inProgress);
-
-            return $this->tags([...$this->fromResult($inProgress, $onGet), ...$this->embedded($inProgress)], $visited);
+            return $this->dependenciesOfResponse($inProgress, $visited);
         }
 
         try {
@@ -197,7 +195,7 @@ final class DependsOnTags
             return $this->tags([...array_merge(...$expanded), ...$this->embedded($ro)], $visited);
         }
 
-        return $this->dependenciesFromBody($ro, $id, $onGet, $visited);
+        return $this->dependenciesFromBody($ro, $id, $visited);
     }
 
     /**
@@ -205,12 +203,11 @@ final class DependsOnTags
      * without running onGet() and renders what it embeds again; without one, the URI is run, and stored when it is #[Cacheable].
      * When the run does not store it, what its body names and the keys of its response are read.
      *
-     * @param list<DependsOn>     $onGet
      * @param array<string, true> $visited
      *
      * @return list<string>
      */
-    private function dependenciesFromBody(ResourceObject $ro, string $id, array $onGet, array &$visited): array
+    private function dependenciesFromBody(ResourceObject $ro, string $id, array &$visited): array
     {
         $donut = $this->storage->getDonut($ro->uri);
         if ($donut instanceof ResourceDonut) {
@@ -223,7 +220,21 @@ final class DependsOnTags
             return TagSet::ofHeaders($state->headers)->toArray();
         }
 
-        return [...TagSet::ofHeaders($ran->headers)->toArray(), ...$this->tags([...$this->fromResult($ran, $onGet), ...$this->embedded($ran)], $visited)];
+        return $this->dependenciesOfResponse($ran, $visited);
+    }
+
+    /**
+     * The keys of a response and what its body names
+     *
+     * @param array<string, true> $visited
+     *
+     * @return list<string>
+     */
+    private function dependenciesOfResponse(ResourceObject $ro, array &$visited): array
+    {
+        $onGet = $this->onGet[$ro::class] ??= $this->declarations($ro);
+
+        return [...TagSet::ofHeaders($ro->headers)->toArray(), ...$this->tags([...$this->fromResult($ro, $onGet), ...$this->embedded($ro)], $visited)];
     }
 
     private function run(string $id, string $uri): ResourceObject
