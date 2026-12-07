@@ -34,7 +34,7 @@ use function uri_template;
 /**
  * The tag of each URI a resource's #[DependsOn] declarations expand to, and the tags that URI depends on in turn; a class's declarations are read once
  *
- * @psalm-type Returned = array{keys: list<string>, declared: list<string>, embedded: list<string>}
+ * @psalm-type Returned = array{ro: ResourceObject, keys: list<string>, declared: list<string>, embedded: list<string>}
  * @internal
  */
 final class DependsOnTags
@@ -71,7 +71,7 @@ final class DependsOnTags
 
         $id = $this->identityFactory->locator($ro->uri);
         $returned = $this->inProgress[$id] ?? null;
-        $uris = is_array($returned) ? $returned['declared'] : $this->fromResult($ro, $onGet);
+        $uris = is_array($returned) && $returned['ro'] === $ro ? $returned['declared'] : $this->fromResult($ro, $onGet);
 
         return $this->walk(function () use ($id, $uris): TagSet {
             $visited = [$id => true];
@@ -228,17 +228,17 @@ final class DependsOnTags
         return $this->dependenciesOfReturned($this->returned($ran), $visited);
     }
 
-    /** @return Returned the keys of the response and the URIs its #[DependsOn] and #[Embed] name */
+    /** @return Returned $ro, the keys of its response and the URIs its #[DependsOn] and #[Embed] name */
     private function returned(ResourceObject $ro): array
     {
         $keys = TagSet::ofHeaders($ro->headers)->toArray();
         if (! method_exists($ro, 'onGet')) {
-            return ['keys' => $keys, 'declared' => [], 'embedded' => []];
+            return ['ro' => $ro, 'keys' => $keys, 'declared' => [], 'embedded' => []];
         }
 
         $onGet = $this->onGet[$ro::class] ??= $this->declarations($ro);
 
-        return ['keys' => $keys, 'declared' => $this->fromResult($ro, $onGet), 'embedded' => $this->embedded($ro)];
+        return ['ro' => $ro, 'keys' => $keys, 'declared' => $this->fromResult($ro, $onGet), 'embedded' => $this->embedded($ro)];
     }
 
     /**

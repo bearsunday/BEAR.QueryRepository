@@ -16,6 +16,7 @@ use FakeVendor\HelloWorld\Resource\App\Transitive\DonutParent;
 use FakeVendor\HelloWorld\Resource\App\Transitive\PrivateA;
 use FakeVendor\HelloWorld\Resource\App\Transitive\PrivateB;
 use FakeVendor\HelloWorld\Resource\App\Transitive\QueryOrderParent;
+use FakeVendor\HelloWorld\Resource\App\Transitive\SelfEmbed;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\Injector;
@@ -39,6 +40,7 @@ class TransitiveDependsOnTest extends TestCase
         C::$runs = 0;
         BodyParent::$runs = 0;
         QueryOrderParent::$runs = 0;
+        SelfEmbed::$runs = 0;
         PrivateA::$runs = 0;
         PrivateB::$runs = 0;
         DonutParent::$runs = 0;
@@ -308,6 +310,17 @@ class TransitiveDependsOnTest extends TestCase
 
         $this->repository->purge(new Uri($write));
         $this->assertFalse($this->isStored($dependent));
+    }
+
+    public function testARequestToTheUriBeingStoredIsReadFromTheBodyItReturned(): void
+    {
+        $uri = 'app://self/transitive/self-embed?id=1';
+        $this->resource->get($uri);
+        $this->assertSame(2, SelfEmbed::$runs);
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/c?id=self-b'));
+        $this->assertFalse($this->isStored($uri));
     }
 
     /** BEAR.Resource replaces an embed with the next one under the same rel */
