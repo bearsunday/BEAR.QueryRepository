@@ -105,7 +105,12 @@ final readonly class DonutRepository implements DonutRepositoryInterface
     private function write(ResourceObject $ro, bool $isPage, int|null $ttl, int|null $sMaxAge): bool
     {
         $keys = $this->dependencyCollector->begin($this->cacheTags->own($ro));
-        $this->dependencyCollector->materials($ro, $keys);
+
+        return $this->dependencyCollector->materials($ro, $keys, fn (): bool => $this->save($ro, $keys, $isPage, $ttl, $sMaxAge));
+    }
+
+    private function save(ResourceObject $ro, Dependencies $keys, bool $isPage, int|null $ttl, int|null $sMaxAge): bool
+    {
         $this->log->event(new PutDonutContext((string) $ro->uri, $ttl, $sMaxAge));
         $templateTags = $this->cacheTags->tags($ro)->toArray();
         // A renderer per write isolates hole views across requests and coroutines

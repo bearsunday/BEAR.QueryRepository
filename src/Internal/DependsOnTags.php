@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Internal;
 
+use BEAR\QueryRepository\ResourceDonut;
 use BEAR\QueryRepository\ResourceState;
 use BEAR\QueryRepository\ResourceStorageInterface;
 use BEAR\QueryRepository\UriTagInterface;
@@ -42,8 +43,12 @@ final class DependsOnTags
     /** @var array<class-string, list<DependsOn>> */
     private array $onGet = [];
 
-    /** @var array<string, ResourceObject|true> by URI, the resource being stored, read from the body it returned, or true while it is run; neither is run again */
+    /** @var array<string, ResourceObject|true> by locator, the resource being stored, read from the body it returned, or true while it is run; neither is run again */
     private array $inProgress = [];
+
+    /** @var array<string, ResourceObject> by locator, what each URI run returned */
+    private array $ran = [];
+    private int $depth = 0;
 
     public function __construct(
         private readonly DependsOnRows $rows,
@@ -51,6 +56,7 @@ final class DependsOnTags
         private readonly UriTagInterface $uriTag,
         private readonly ResourceInterface $resource,
         private readonly ResourceStorageInterface $storage,
+        private readonly CacheIdentityFactory $identityFactory,
     ) {
     }
 
@@ -62,35 +68,63 @@ final class DependsOnTags
             return null;
         }
 
-        $visited = [(string) $ro->uri => true];
+        return $this->walk(function () use ($ro, $onGet): TagSet {
+            $visited = [$this->identityFactory->locator($ro->uri) => true];
 
-        return new TagSet($this->tags($this->fromResult($ro, $onGet), $visited));
+            return new TagSet($this->tags($this->fromResult($ro, $onGet), $visited));
+        });
     }
 
     /**
-     * While $collect runs, a dependency on $ro is read from the body $ro returned.
+     * While $collect runs, a dependency on $ro is read from the body $ro returned, kept as it was when $collect starts.
      *
-     * @param Closure(): void $collect
+     * @param Closure(): T $collect
+     *
+     * @return T
+     *
+     * @template T
      */
-    public function storing(ResourceObject $ro, Closure $collect): void
+    public function storing(ResourceObject $ro, Closure $collect): mixed
     {
-        $uri = (string) $ro->uri;
-        $outer = $this->inProgress[$uri] ?? null;
-        $this->inProgress[$uri] = $ro;
+        $id = $this->identityFactory->locator($ro->uri);
+        $outer = $this->inProgress[$id] ?? null;
+        $this->inProgress[$id] = clone $ro;
         try {
-            $collect();
+            return $this->walk($collect);
         } finally {
             if ($outer === null) {
-                unset($this->inProgress[$uri]);
+                unset($this->inProgress[$id]);
             } else {
-                $this->inProgress[$uri] = $outer;
+                $this->inProgress[$id] = $outer;
+            }
+        }
+    }
+
+    /**
+     * A URI run during the walk is not run again until the outermost walk returns.
+     *
+     * @param Closure(): T $walk
+     *
+     * @return T
+     *
+     * @template T
+     */
+    private function walk(Closure $walk): mixed
+    {
+        $this->depth++;
+        try {
+            return $walk();
+        } finally {
+            $this->depth--;
+            if ($this->depth === 0) {
+                $this->ran = [];
             }
         }
     }
 
     /**
      * @param list<string>        $uris
-     * @param array<string, true> $visited the URIs whose dependencies are already read, so a cycle ends. Different URIs can share a tag.
+     * @param array<string, true> $visited by locator, the URIs whose dependencies are already read, so a cycle ends. Different URIs can share a tag.
      *
      * @return list<string>
      */
@@ -100,28 +134,38 @@ final class DependsOnTags
         foreach ($uris as $uri) {
             $dependency = new Uri($uri);
             $tags[] = ($this->uriTag)($dependency);
-            $key = (string) $dependency;
-            if (isset($visited[$key])) {
+            $id = $this->identityFactory->locator($dependency);
+            if (isset($visited[$id])) {
                 continue;
             }
 
-            $visited[$key] = true;
-            $tags = [...$tags, ...$this->dependenciesOf($uri, $visited)];
+            $visited[$id] = true;
+            $tags = [...$tags, ...$this->dependenciesOf($uri, $id, $visited)];
         }
 
         return $tags;
     }
 
     /**
-     * The keys of the URI's stored entry; without one, what its #[DependsOn] and #[Embed] name from its query, or from its body while it is stored.
-     * A declaration that names nothing from the query needs the body: the URI is then run, and stored when it is #[Cacheable].
+     * What a resource being stored names from the body it returned; otherwise the keys of the URI's stored entry, or without one,
+     * what its #[DependsOn] and #[Embed] name from its query.
+     * A declaration that names nothing from the query needs the body: the keys of its stored donut are read, as a donut answers
+     * without running onGet() and renders what it embeds again; without one, the URI is run, and stored when it is #[Cacheable].
+     * When the run does not store it, what its body names and the keys of its response are read.
      *
      * @param array<string, true> $visited
      *
      * @return list<string>
      */
-    private function dependenciesOf(string $uri, array &$visited): array
+    private function dependenciesOf(string $uri, string $id, array &$visited): array
     {
+        $inProgress = $this->inProgress[$id] ?? null;
+        if ($inProgress instanceof ResourceObject && method_exists($inProgress, 'onGet')) {
+            $onGet = $this->onGet[$inProgress::class] ??= $this->declarations($inProgress);
+
+            return $this->tags([...$this->fromResult($inProgress, $onGet), ...$this->embedded($inProgress)], $visited);
+        }
+
         try {
             $ro = $this->resource->newInstance($uri);
         } catch (ResourceNotFoundException | SchemeException) {
@@ -137,33 +181,33 @@ final class DependsOnTags
             return [];
         }
 
-        $inProgress = $this->inProgress[(string) $ro->uri] ?? null;
-        if ($inProgress instanceof ResourceObject) {
-            $ro = $inProgress;
-        }
-
         $onGet = $this->onGet[$ro::class] ??= $this->declarations($ro);
         $expanded = $this->expanded($ro, $onGet);
-        if (in_array([], $expanded, true) && $inProgress === null) {
-            $ro = $this->run((string) $ro->uri);
-            $state = $this->storage->get($ro->uri);
-            if ($state instanceof ResourceState) {
-                return TagSet::ofHeaders($state->headers)->toArray();
-            }
-
-            $expanded = $this->expanded($ro, $onGet);
+        if (! in_array([], $expanded, true) || $inProgress === true) {
+            return $this->tags([...array_merge(...$expanded), ...$this->embedded($ro)], $visited);
         }
 
-        return $this->tags([...array_merge(...$expanded), ...$this->embedded($ro)], $visited);
+        $donut = $this->storage->getDonut($ro->uri);
+        if ($donut instanceof ResourceDonut) {
+            return [...$donut->getStorageTags(), ...$this->tags($this->embedded($ro), $visited)];
+        }
+
+        $ran = $this->ran[$id] ??= $this->run($id, (string) $ro->uri);
+        $state = $this->storage->get($ran->uri);
+        if ($state instanceof ResourceState) {
+            return TagSet::ofHeaders($state->headers)->toArray();
+        }
+
+        return [...TagSet::ofHeaders($ran->headers)->toArray(), ...$this->tags([...$this->fromResult($ran, $onGet), ...$this->embedded($ran)], $visited)];
     }
 
-    private function run(string $uri): ResourceObject
+    private function run(string $id, string $uri): ResourceObject
     {
-        $this->inProgress[$uri] = true;
+        $this->inProgress[$id] = true;
         try {
             return $this->resource->get($uri);
         } finally {
-            unset($this->inProgress[$uri]);
+            unset($this->inProgress[$id]);
         }
     }
 

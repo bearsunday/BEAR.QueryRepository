@@ -439,7 +439,7 @@ class DonutMaterialDependencyTest extends TestCase
         $storage = $injector->getInstance(ResourceStorageInterface::class);
         $logger = $injector->getInstance(SemanticLoggerInterface::class, CacheLog::class);
         $sources = new ResourceParamSources($resource, $storage, $cacheTags);
-        $dependsOnTags = new DependsOnTags(new DependsOnRows(), new UriTemplates(), $uriTag, $resource, $storage);
+        $dependsOnTags = new DependsOnTags(new DependsOnRows(), new UriTemplates(), $uriTag, $resource, $storage, $identityFactory);
 
         return [
             $resource,

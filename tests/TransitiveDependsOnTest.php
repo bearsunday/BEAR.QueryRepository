@@ -6,13 +6,20 @@ namespace BEAR\QueryRepository;
 
 use BEAR\QueryRepository\Internal\CacheIdentityFactory;
 use BEAR\QueryRepository\Internal\GlobalServerContext;
+use BEAR\Resource\Method;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\Uri;
 use FakeVendor\HelloWorld\Resource\App\Transitive\BodyParent;
 use FakeVendor\HelloWorld\Resource\App\Transitive\C;
+use FakeVendor\HelloWorld\Resource\App\Transitive\DonutChild;
+use FakeVendor\HelloWorld\Resource\App\Transitive\DonutParent;
+use FakeVendor\HelloWorld\Resource\App\Transitive\PrivateA;
+use FakeVendor\HelloWorld\Resource\App\Transitive\PrivateB;
+use FakeVendor\HelloWorld\Resource\App\Transitive\QueryOrderParent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\Injector;
+use RuntimeException;
 
 use function explode;
 
@@ -21,14 +28,21 @@ class TransitiveDependsOnTest extends TestCase
 {
     private ResourceInterface $resource;
     private QueryRepositoryInterface $repository;
+    private ResourceStorageInterface $storage;
 
     protected function setUp(): void
     {
         $injector = new Injector(ModuleFactory::getInstance('FakeVendor\HelloWorld'), __DIR__ . '/tmp');
         $this->repository = $injector->getInstance(QueryRepositoryInterface::class);
         $this->resource = $injector->getInstance(ResourceInterface::class);
+        $this->storage = $injector->getInstance(ResourceStorageInterface::class);
         C::$runs = 0;
         BodyParent::$runs = 0;
+        QueryOrderParent::$runs = 0;
+        PrivateA::$runs = 0;
+        PrivateB::$runs = 0;
+        DonutParent::$runs = 0;
+        DonutChild::$runs = 0;
 
         parent::setUp();
     }
@@ -137,6 +151,123 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertFalse($this->isStored('app://self/transitive/body-child?id=1'));
     }
 
+    /** body-child, collected while body-parent replaces its stored entry, reads body-parent from its body, so the keys of the replaced entry do not come back to body-parent */
+    public function testAResourceReplacingItsEntryIsReadFromItsBody(): void
+    {
+        $uri = 'app://self/transitive/body-parent?id=1';
+        $old = $this->resource->newInstance($uri);
+        $old->body = ['id' => '1', 'cid' => 'old', 'related' => []];
+        $this->repository->put($old);
+
+        $new = $this->resource->newInstance($uri);
+        $new->body = ['id' => '1', 'cid' => 'new', 'related' => [], 'child' => $this->resource->newRequest(Method::GET, 'app://self/transitive/body-child?id=1')];
+        $this->repository->put($new);
+
+        $this->repository->purge(new Uri('app://self/transitive/c?id=old'));
+        $this->assertTrue($this->isStored($uri));
+        $this->repository->purge(new Uri('app://self/transitive/c?id=new'));
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    /** query-order-child depends on query-order-parent?a=1&b=2, the entry query-order-parent?b=2&a=1 is stored as */
+    public function testAResourceBeingStoredIsFoundWhateverTheOrderOfItsQuery(): void
+    {
+        $this->resource->get('app://self/transitive/query-order-parent?b=2&a=1');
+        $this->assertSame(1, QueryOrderParent::$runs);
+        $this->assertTrue($this->isStored('app://self/transitive/query-order-child?a=1&b=2'));
+
+        $this->repository->purge(new Uri('app://self/transitive/c?id=query-order-1'));
+        $this->assertFalse($this->isStored('app://self/transitive/query-order-parent?a=1&b=2'));
+        $this->assertFalse($this->isStored('app://self/transitive/query-order-child?a=1&b=2'));
+    }
+
+    /** private-a and private-b answer Cache-Control: private, so neither is stored */
+    public function testADependencyThatIsNotStoredIsRunOnceForTheEntryBeingStored(): void
+    {
+        $uri = 'app://self/transitive/private-top?id=1';
+        $this->resource->get($uri);
+        $this->assertFalse($this->isStored('app://self/transitive/private-a?id=1'));
+        $this->assertSame([1, 1], [PrivateA::$runs, PrivateB::$runs]);
+
+        $this->repository->purge(new Uri('app://self/transitive/c?id=private-1'));
+        $this->assertFalse($this->isStored($uri));
+
+        $this->resource->get($uri);
+        $this->assertSame([2, 2], [PrivateA::$runs, PrivateB::$runs], 'the next GET must run them again');
+    }
+
+    /** plain-mid, run and not stored, gives the keys of its response, such as the key it sets itself */
+    public function testADependencyThatIsNotStoredGivesTheKeysOfItsResponse(): void
+    {
+        $uri = 'app://self/transitive/plain-top?id=1';
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($uri));
+
+        $this->storage->invalidateTags(['plain-mid-key']);
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    /** Neither the entry nor what the walk kept outlives the GET */
+    public function testAnExceptionADependencyThrowsFailsTheGetAndLeavesNothingBehind(): void
+    {
+        $uri = 'app://self/transitive/throw-top?id=1';
+        foreach ([1, 2] as $attempt) {
+            try {
+                $this->resource->get($uri);
+                $this->fail("GET {$attempt}: the exception throw-mid throws must fail the GET");
+            } catch (RuntimeException $e) {
+                $this->assertSame('throw-mid 1', $e->getMessage());
+            }
+        }
+
+        $this->assertFalse($this->isStored($uri));
+
+        $private = 'app://self/transitive/private-top?id=1';
+        $this->resource->get($private);
+        $this->repository->purge(new Uri($private));
+        $this->resource->get($private);
+        $this->assertSame([2, 2], [PrivateA::$runs, PrivateB::$runs], 'the next GETs must run private-a and private-b again');
+    }
+
+    /** Once its donut is stored, donut-mid answers without running onGet(), so the keys stored with the donut are read */
+    public function testADependencyWhoseDonutIsStoredGivesTheKeysOfTheDonut(): void
+    {
+        $uri = 'app://self/transitive/donut-top?id=1';
+        $this->resource->get($uri);
+        $this->repository->purge(new Uri($uri));
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/c?id=donut-1'));
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    /** donut-child, rendered while the donut of donut-parent is stored, reads donut-parent from its body; donut-parent is not run again */
+    public function testAResourceRenderedWhileADonutIsStoredReadsTheDonutFromItsBody(): void
+    {
+        $this->resource->get('app://self/transitive/donut-parent?id=1');
+        $this->assertSame([1, 1], [DonutParent::$runs, DonutChild::$runs]);
+        $this->assertTrue($this->isStored('app://self/transitive/donut-child?id=1'));
+
+        $this->repository->purge(new Uri('app://self/transitive/c?id=donut-parent-1'));
+        $this->assertFalse($this->isStored('app://self/transitive/donut-child?id=1'));
+    }
+
+    /** The stored donut of donut-parent renders donut-child again, which reads the keys of the donut instead of running donut-parent */
+    public function testAResourceRenderedFromAStoredDonutReadsTheKeysOfTheDonut(): void
+    {
+        $parent = 'app://self/transitive/donut-parent?id=1';
+        $child = 'app://self/transitive/donut-child?id=1';
+        $this->resource->get($parent);
+        $this->repository->purge(new Uri($child));
+        $this->resource->get($parent);
+        $this->assertSame([1, 2], [DonutParent::$runs, DonutChild::$runs]);
+        $this->assertTrue($this->isStored($child));
+
+        $this->repository->purge(new Uri('app://self/transitive/c?id=donut-parent-1'));
+        $this->assertFalse($this->isStored($child));
+    }
+
     /** BEAR.Resource replaces an embed with the next one under the same rel */
     public function testAnEmbedReplacedUnderItsRelIsNotADependency(): void
     {
@@ -156,6 +287,17 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertSame(0, C::$runs);
 
         $this->repository->purge(new Uri($write));
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    /** getless, a resource with no onGet(), adds its own tag */
+    public function testADependencyWithoutOnGetAddsItsOwnTag(): void
+    {
+        $uri = 'app://self/transitive/getless-top?id=1';
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/getless?id=1'));
         $this->assertFalse($this->isStored($uri));
     }
 

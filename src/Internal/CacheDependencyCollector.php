@@ -10,6 +10,7 @@ use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\Resource\AbstractRequest;
 use BEAR\Resource\Request;
 use BEAR\Resource\ResourceObject;
+use Closure;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 
 /** @internal */
@@ -46,14 +47,23 @@ final readonly class CacheDependencyCollector
         });
     }
 
-    public function materials(ResourceObject $ro, Dependencies $dependencies): void
+    /**
+     * @param Closure(): T $write runs while $ro is still being stored: the donut it creates runs the children
+     *
+     * @return T
+     *
+     * @template T
+     */
+    public function materials(ResourceObject $ro, Dependencies $dependencies, Closure $write): mixed
     {
-        $this->dependsOnTags->storing($ro, function () use ($ro, $dependencies): void {
+        return $this->dependsOnTags->storing($ro, function () use ($ro, $dependencies, $write): mixed {
             $this->declared($ro);
             foreach (EmbeddedRequests::of($ro) as $request) {
                 $child = $request->resourceObject;
                 $this->depends($ro, $child, $dependencies->embedded($child));
             }
+
+            return $write();
         });
     }
 
