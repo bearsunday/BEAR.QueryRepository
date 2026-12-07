@@ -81,7 +81,21 @@ class TransitiveDependsOnTest extends TestCase
             'products under key: -> product, which embeds stock' => ["{$t}/products", "{$t}/stock?id=p2"],
             'catalog -> products under key: -> product, which embeds stock' => ["{$t}/catalog", "{$t}/stock?id=p2"],
             'body-top -> body-mid -> c named by its body' => ["{$t}/body-top?id=1", "{$t}/c?id=c-1"],
+            'twins -> page twin -> c, next to an app twin of the same tag' => ["{$t}/twins", "{$t}/c?id=page"],
+            'twins -> app twin -> c, next to a page twin of the same tag' => ["{$t}/twins", "{$t}/c?id=app"],
+            'embeds-top -> embeds, whose last embed under a rel is c' => ["{$t}/embeds-top", "{$t}/c?id=last"],
+            'embeds-top -> embeds, whose second _self is c' => ["{$t}/embeds-top", "{$t}/c?id=self-2"],
         ];
+    }
+
+    /** BEAR.Resource replaces an embed with the next one under the same rel */
+    public function testAnEmbedReplacedUnderItsRelIsNotADependency(): void
+    {
+        $uri = 'app://self/transitive/embeds-top';
+        $this->resource->get($uri);
+
+        $this->repository->purge(new Uri('app://self/transitive/c?id=first'));
+        $this->assertTrue($this->isStored($uri));
     }
 
     /** A dependency that is not stored is not run: what its #[DependsOn] and #[Embed] name from its query is read */

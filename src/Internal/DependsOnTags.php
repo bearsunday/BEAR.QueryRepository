@@ -15,6 +15,7 @@ use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use BEAR\Resource\Uri;
 use ReflectionClass;
+use ReflectionMethod;
 
 use function array_keys;
 use function array_values;
@@ -32,6 +33,8 @@ use function uri_template;
  */
 final class DependsOnTags
 {
+    private const SELF_LINK = '_self';
+
     /** @var array<class-string, list<DependsOn>> */
     private array $onGet = [];
 
@@ -52,14 +55,14 @@ final class DependsOnTags
             return null;
         }
 
-        $visited = [($this->uriTag)($ro->uri) => true];
+        $visited = [(string) $ro->uri => true];
 
         return new TagSet($this->tags($this->fromResult($ro, $onGet), $visited));
     }
 
     /**
      * @param list<string>        $uris
-     * @param array<string, true> $visited the tags of the URIs whose dependencies are already read, so a cycle ends
+     * @param array<string, true> $visited the URIs whose dependencies are already read, so a cycle ends. Different URIs can share a tag.
      *
      * @return list<string>
      */
@@ -67,13 +70,14 @@ final class DependsOnTags
     {
         $tags = [];
         foreach ($uris as $uri) {
-            $tag = ($this->uriTag)(new Uri($uri));
-            $tags[] = $tag;
-            if (isset($visited[$tag])) {
+            $dependency = new Uri($uri);
+            $tags[] = ($this->uriTag)($dependency);
+            $key = (string) $dependency;
+            if (isset($visited[$key])) {
                 continue;
             }
 
-            $visited[$tag] = true;
+            $visited[$key] = true;
             $tags = [...$tags, ...$this->dependenciesOf($uri, $visited)];
         }
 
@@ -110,20 +114,26 @@ final class DependsOnTags
         return $this->tags([...$declared, ...$this->embedded($ro)], $visited);
     }
 
-    /** @return list<string> the URIs the #[Embed] on onGet() expand to, as BEAR.Resource expands them with the arguments */
+    /** @return list<string> the URIs BEAR.Resource embeds from the #[Embed] on onGet(): every _self, and the last under each other rel */
     private function embedded(ResourceObject $ro): array
     {
         $arguments = $this->arguments($ro, OnGetParameters::of($ro));
-        $embeds = [];
-        for ($ref = new ReflectionClass($ro); $ref !== false && $ref->hasMethod('onGet'); $ref = $ref->getParentClass()) {
-            foreach ($ref->getMethod('onGet')->getAttributes(Embed::class) as $attribute) {
-                $embed = $attribute->newInstance();
-                $src = str_starts_with($embed->src, '/') ? "{$ro->uri->scheme}://{$ro->uri->host}{$embed->src}" : $embed->src;
-                $embeds[$embed->rel] ??= uri_template($src, $arguments);
+        $selfLinks = [];
+        $byRel = [];
+        foreach ((new ReflectionMethod($ro, 'onGet'))->getAttributes(Embed::class) as $attribute) {
+            $embed = $attribute->newInstance();
+            $src = str_starts_with($embed->src, '/') ? "{$ro->uri->scheme}://{$ro->uri->host}{$embed->src}" : $embed->src;
+            $uri = uri_template($src, $arguments);
+            if ($embed->rel === self::SELF_LINK) {
+                $selfLinks[] = $uri;
+
+                continue;
             }
+
+            $byRel[$embed->rel] = $uri;
         }
 
-        return array_values($embeds);
+        return [...$selfLinks, ...array_values($byRel)];
     }
 
     /** @return list<DependsOn> the declarations on onGet(), including an onGet() the class overrides, each URI and key once */
