@@ -166,6 +166,7 @@ class BaseInfo extends ResourceObject
 5. **`#[NoHttpCache]` の全ステータス適用**：200 だけでなくリダイレクトや 404 を含む全ステータスに `Cache-Control: private, no-store, no-cache, must-revalidate` が付きます（応答構築前に例外を投げた場合はエラーハンドラ側で制御されます）。
 6. **ドーナツと JSON/HAL ページ**：テンプレート描画中の `CacheDependencyInterface::depends()` はドーナツテンプレートにタグ付けされなくなりました（依存は `body` トップレベルに埋め込んでください）。JSON/HAL 配下の `#[CacheableResponse]` / `#[DonutCache]` は `body` をシリアライズ保存するため、シリアライズ不能オブジェクトを含めないでください。
 7. **セマンティックログスキーマ**：`command` から `source` が削除（`method` と `annotations` のみ）、`save_etag` と `invalidate.etagPool` が削除されました。
+8. **`#[DependsOn]` の連鎖と `no-store`**：エントリは、依存先がさらに依存するもののタグも持ち（`#[ResourceParam]` で読んだリソースを含む）、そのどれへの書き込みでも無効化されます。それを読めないとき、たとえば依存先の `onGet()` が `#[CookieParam]` のような Web コンテキストの引数を取るときは、レスポンスに `Cache-Control: no-store` が付き、保存されません。キャッシュされるはずのページの `Cache-Control` を確かめてください。
 
 ---
 

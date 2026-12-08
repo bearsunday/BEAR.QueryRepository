@@ -166,6 +166,7 @@ class BaseInfo extends ResourceObject
 5. **`#[NoHttpCache]` on all statuses**: now sets `Cache-Control: private, no-store, no-cache, must-revalidate` on redirects and 404s as well as 200s (exceptions thrown before a response is built remain handled by your error handler).
 6. **Donut & JSON/HAL pages**: `CacheDependencyInterface::depends()` called inside a template render no longer tags the stored donut template (embed at top level of the body instead). JSON/HAL `#[CacheableResponse]` / `#[DonutCache]` pages store their body, which must be serializable.
 7. **Semantic log schema changes**: `command` dropped `source` (keeps `method` and `annotations`); `save_etag` and `invalidate.etagPool` were removed.
+8. **Transitive `#[DependsOn]` and `no-store`**: an entry also carries the tags of what its dependencies depend on, including a resource read through `#[ResourceParam]`, so a write to any of them invalidates it. When that cannot be read, as with a dependency whose `onGet()` takes a web context parameter such as `#[CookieParam]`, the response is sent with `Cache-Control: no-store` and is not stored. Check the `Cache-Control` of the pages you expect to be cached.
 
 ---
 
