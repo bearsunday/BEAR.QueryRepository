@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FakeVendor\HelloWorld\Resource\App\Transitive;
+
+use BEAR\RepositoryModule\Annotation\Cacheable;
+use BEAR\RepositoryModule\Annotation\DependsOn;
+use BEAR\Resource\ResourceObject;
+
+/** guarded-top -> guarded-mid, whose constructor throws */
+#[Cacheable]
+class GuardedTop extends ResourceObject
+{
+    #[DependsOn(uri: 'app://self/transitive/guarded-mid')]
+    public function onGet(): static
+    {
+        $this->body = ['top' => 'guarded'];
+
+        return $this;
+    }
+}

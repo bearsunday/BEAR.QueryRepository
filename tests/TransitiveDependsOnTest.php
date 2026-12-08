@@ -609,6 +609,15 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
     }
 
+    public function testAResourceThatDependsOnAResourceWhoseConstructorThrowsIsNotStored(): void
+    {
+        $uri = 'app://self/transitive/guarded-top';
+        $ro = $this->resource->get($uri);
+        $this->assertSame(200, $ro->code);
+        $this->assertFalse($this->isStored($uri));
+        $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
+    }
+
     /** error-mid names c from a body its 404 does not hold */
     public function testADependencyThatAnswersAClientErrorNamesNothing(): void
     {

@@ -16,7 +16,9 @@ use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use BEAR\Resource\Uri;
 use Closure;
+use Error;
 use ReflectionClass;
+use Throwable;
 
 use function array_keys;
 use function array_map;
@@ -157,7 +159,7 @@ final class DependsOnTags
     /**
      * What a resource being stored gives from the response it returned; otherwise the keys of the URI's stored entry, or without one,
      * what its #[DependsOn], #[ResourceParam] and #[Embed] name from its query. What a resource whose onGet() reads the web context names
-     * depends on each request, so it cannot be read.
+     * depends on each request, so it cannot be read, nor can the declarations of a resource whose constructor throws.
      *
      * @param array<string, true> $visited
      *
@@ -174,6 +176,10 @@ final class DependsOnTags
             $ro = $this->resource->newInstance($uri);
         } catch (ResourceNotFoundException | SchemeException) {
             return [];
+        } catch (Error $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            throw new DependencyNotRead($uri, 0, $e);
         }
 
         if (method_exists($ro, 'onGet') && OnGetParameters::of($ro)->readsWebContext()) {
