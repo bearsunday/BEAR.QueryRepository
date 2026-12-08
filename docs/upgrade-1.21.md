@@ -61,6 +61,8 @@ Key points:
 
 ## 3. Declare Dependencies with the Three Attributes
 
+The attributes below act on resource requests: a write invalidates what depends on a resource when it is a request to that resource, such as `PUT app://self/product?productCode=...`. When a domain service writes to the database itself, send the write through the resource, or declare `#[Purge]` on the write method that calls the service.
+
 ### 3.1 `#[Embed]` — child-to-parent dependency
 
 An embedded child that runs while building a cached parent and returns a non-null body (or an `ETag` / `Surrogate-Key` header) automatically propagates its URI and group tags to the parent, even if the child itself has no cache attribute, so purging the child invalidates the parent. A 200 child with a `null` body and neither `ETag` nor `Surrogate-Key` is skipped (`dependency_skipped` in the cache log) and does not invalidate the parent:
