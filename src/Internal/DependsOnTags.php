@@ -222,7 +222,7 @@ final class DependsOnTags
     /**
      * A declaration that names nothing from the query, or an embed the query cannot name, needs the body. A stored donut answers without running onGet()
      * and renders its holes again, so its keys and its holes are read; without one, the URI is run, and stored when it is #[Cacheable].
-     * When the run does not store it, what its body names and the keys of its response are read; an error response names nothing.
+     * When the run does not store it, what its body names and the keys of its response are read; a 4xx response names nothing, and a 5xx cannot be read.
      *
      * @param array<string, true> $visited
      *
@@ -240,6 +240,10 @@ final class DependsOnTags
         }
 
         $ran = $this->ran[$id] ??= $this->run($id, (string) $ro->uri);
+        if ($ran->code >= Code::ERROR) {
+            throw new DependencyNotRead((string) $ro->uri);
+        }
+
         if ($ran->code >= Code::BAD_REQUEST) {
             return [];
         }

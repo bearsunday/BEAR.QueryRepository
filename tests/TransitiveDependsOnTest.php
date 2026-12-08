@@ -125,6 +125,7 @@ class TransitiveDependsOnTest extends TestCase
             'cached-param-top -> cached-param-mid, whose embed takes its id from a #[ResourceParam]' => ["{$t}/cached-param-top?id=1", "{$t}/cached-param-mid?id=1", "{$t}/param-leaf?id=leaf-1", true],
             'initial-body-top -> initial-body-mid, whose body starts by naming another c' => ["{$t}/initial-body-top?id=1", "{$t}/initial-body-mid?id=1", "{$t}/c?id=initial-1", false],
             'add-query-top -> add-query-mid, whose onGet() adds the id of the c it embeds' => ["{$t}/add-query-top?id=1", "{$t}/add-query-mid?id=1", "{$t}/c?id=added-1", false],
+            'input-top -> input-mid, whose onGet() takes an #[Input]' => ["{$t}/input-top?id=1", "{$t}/input-mid?id=1", "{$t}/c?id=input-1", false],
         ];
     }
 
@@ -565,7 +566,7 @@ class TransitiveDependsOnTest extends TestCase
     }
 
     /** error-mid names c from a body its 404 does not hold */
-    public function testADependencyThatAnswersAnErrorNamesNothing(): void
+    public function testADependencyThatAnswersAClientErrorNamesNothing(): void
     {
         $uri = 'app://self/transitive/error-top?id=1';
         $this->resource->get($uri);
@@ -573,6 +574,15 @@ class TransitiveDependsOnTest extends TestCase
 
         $this->repository->purge(new Uri('app://self/transitive/error-mid?id=1'));
         $this->assertFalse($this->isStored($uri));
+    }
+
+    /** unavailable-mid names c from a body its 503 does not hold */
+    public function testAResourceThatDependsOnAServerErrorIsNotStored(): void
+    {
+        $uri = 'app://self/transitive/unavailable-top?id=1';
+        $ro = $this->resource->get($uri);
+        $this->assertFalse($this->isStored($uri));
+        $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
     }
 
     /** A purge of a URI reaches its entries with any defaulted parameter, so it reaches what depends on one of them */
