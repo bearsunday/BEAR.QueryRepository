@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Internal;
 
+use BEAR\QueryRepository\Internal\NamedParam\NamedParams;
 use BEAR\Resource\AbstractUri;
 use BEAR\Resource\ResourceObject;
 
@@ -26,13 +27,13 @@ final readonly class CommandQuery
     public function ownUris(ResourceObject $ro, array $getQuery): array
     {
         $baseQuery = $snakeQuery = [];
-        foreach (OnGetParameters::of($ro)->required() as $parameter) {
-            if (! isset($getQuery[$parameter->name])) {
+        foreach (NamedParams::onGet($ro)->keys as $key) {
+            if (! $key->isRequired || ! isset($getQuery[$key->name])) {
                 continue;
             }
 
             /** @psalm-suppress MixedAssignment */
-            $baseQuery[$parameter->name] = $snakeQuery[$parameter->snakeName] = $getQuery[$parameter->name];
+            $baseQuery[$key->name] = $snakeQuery[$key->snakeName] = $getQuery[$key->name];
         }
 
         $delUri = clone $ro->uri;

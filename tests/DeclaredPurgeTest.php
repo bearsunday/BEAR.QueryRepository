@@ -90,4 +90,15 @@ class DeclaredPurgeTest extends TestCase
         $this->assertSame(['v' => '1:1:20:v1'], $this->resource->get('app://self/paged-category', ['category_id' => 1, 'page' => 1])->body);
         $this->assertSame(['v' => '1:2:20:v2'], $this->resource->get('app://self/paged-category', ['category_id' => 1, 'page' => 2])->body);
     }
+
+    public function testInputArgumentReachesASnakeCaseTemplateVariable(): void
+    {
+        $this->resource->get('app://self/paged-category', ['category_id' => 1, 'page' => 1]);
+        $this->resource->get('app://self/paged-category', ['category_id' => 1, 'page' => 2]);
+
+        $this->injector->getInstance(ArgumentPurgeWriter::class)->onDelete(1, 2);
+
+        $this->assertSame(['v' => '1:1:20:v1'], $this->resource->get('app://self/paged-category', ['category_id' => 1, 'page' => 1])->body);
+        $this->assertSame(['v' => '1:2:20:v2'], $this->resource->get('app://self/paged-category', ['category_id' => 1, 'page' => 2])->body);
+    }
 }

@@ -6,6 +6,7 @@ namespace BEAR\QueryRepository;
 
 use BEAR\QueryRepository\Cdn\AkamaiModule;
 use BEAR\QueryRepository\Exception\CacheStoreException;
+use BEAR\QueryRepository\Exception\TemplateLacksRequiredParameter;
 use BEAR\QueryRepository\Internal\CacheIdentityFactory;
 use BEAR\QueryRepository\Internal\GlobalServerContext;
 use BEAR\Resource\AssistedWebContextParam;
@@ -17,6 +18,7 @@ use FakeVendor\HelloWorld\Resource\App\Transitive\BodyParent;
 use FakeVendor\HelloWorld\Resource\App\Transitive\C;
 use FakeVendor\HelloWorld\Resource\App\Transitive\DonutChild;
 use FakeVendor\HelloWorld\Resource\App\Transitive\DonutParent;
+use FakeVendor\HelloWorld\Resource\App\Transitive\PagedTop;
 use FakeVendor\HelloWorld\Resource\App\Transitive\PrivateA;
 use FakeVendor\HelloWorld\Resource\App\Transitive\PrivateB;
 use FakeVendor\HelloWorld\Resource\App\Transitive\QueryOrderParent;
@@ -74,6 +76,7 @@ class TransitiveDependsOnTest extends TestCase
             'rows under key: -> b -> c' => [["{$t}/b?id=1", "{$t}/b?id=2", "{$t}/rows"], "{$t}/rows", "{$t}/c?id=2", "{$t}/c?id=3"],
             '{codes*} -> b -> c' => [["{$t}/b?id=1", "{$t}/b?id=2", "{$t}/codes"], "{$t}/codes", "{$t}/c?id=2", "{$t}/c?id=3"],
             'body-top -> body-mid -> c named by its body' => [["{$t}/body-mid?id=1", "{$t}/body-top?id=1"], "{$t}/body-top?id=1", "{$t}/c?id=c-1", "{$t}/c?id=1"],
+            'input-field -> c named by a field of its #[Input]' => [["{$t}/input-field?id=1"], "{$t}/input-field?id=1", "{$t}/c?id=1", "{$t}/c?id=2"],
         ];
     }
 
@@ -559,12 +562,16 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertContains($this->tag('app://self/transitive/c?id=1'), $keys);
     }
 
-    public function testAResourceThatDependsOnAUriLackingARequiredParameterIsNotStored(): void
+    public function testADeclarationLackingARequiredParameterOfItsTargetThrows(): void
     {
-        $uri = 'app://self/transitive/paged-top';
-        $ro = $this->resource->get($uri);
-        $this->assertFalse($this->isStored($uri));
-        $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
+        try {
+            $this->resource->get('app://self/transitive/paged-top');
+            $this->fail('the declaration was not checked');
+        } catch (TemplateLacksRequiredParameter $e) {
+            $this->assertSame(PagedTop::class . '::onGet', $e->method);
+            $this->assertSame("#[DependsOn(uri: 'app://self/transitive/paged')]", $e->declaration);
+            $this->assertSame(['page'], $e->missing);
+        }
     }
 
     /** @return iterable<string, array{string, array<string, string>}> */
@@ -619,11 +626,39 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
     }
 
-    public function testAnErrorFromTheConstructorOfADependencyPropagates(): void
+    /** @return array<string, array{string}> */
+    public static function lackingProvider(): array
+    {
+        return [
+            'an exploded query' => ['app://self/transitive/lacking-list-top'],
+            'a reserved expansion' => ['app://self/transitive/lacking-path-top'],
+        ];
+    }
+
+    #[DataProvider('lackingProvider')]
+    public function testAResourceThatDependsOnAUriLackingARequiredParameterIsNotStored(string $uri): void
+    {
+        $ro = $this->resource->get($uri);
+        $this->assertSame(200, $ro->code);
+        $this->assertFalse($this->isStored($uri));
+        $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function brokenProvider(): array
+    {
+        return [
+            'a template checked when it is read' => ['app://self/transitive/broken-top'],
+            'a template whose keys come with each request' => ['app://self/transitive/broken-list-top'],
+        ];
+    }
+
+    #[DataProvider('brokenProvider')]
+    public function testAnErrorFromTheConstructorOfADependencyPropagates(string $uri): void
     {
         $this->expectException(Error::class);
         $this->expectExceptionMessage('broken-mid');
-        $this->resource->get('app://self/transitive/broken-top');
+        $this->resource->get($uri);
     }
 
     /** error-mid names c from a body its 404 does not hold */
