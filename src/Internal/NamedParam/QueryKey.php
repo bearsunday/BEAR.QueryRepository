@@ -35,19 +35,16 @@ final readonly class QueryKey
         $this->snakeName = $readsSnakeCase ? ltrim(strtolower((string) preg_replace(self::UPPER_CASE, '_\0', $name)), '_') : $name;
     }
 
-    /** A parameter BEAR.Resource reads with RequiredParam */
     public static function requiredParam(ReflectionParameter $parameter): self
     {
         return new self($parameter->name, true, true, null, $parameter->allowsNull());
     }
 
-    /** A parameter BEAR.Resource reads with OptionalParam */
     public static function optionalParam(ReflectionParameter $parameter): self
     {
         return new self($parameter->name, true, false, $parameter->getDefaultValue(), false);
     }
 
-    /** A parameter BEAR.Resource reads with ClassParam */
     public static function classParam(ReflectionParameter $parameter): self
     {
         $hasDefault = $parameter->isDefaultValueAvailable();

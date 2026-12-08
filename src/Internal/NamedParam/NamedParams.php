@@ -208,12 +208,9 @@ final readonly class NamedParams
         }
 
         $class = $type->getName();
-        if (! class_exists($class)) {
-            return [];
-        }
-
+        $constructor = class_exists($class) ? (new ReflectionClass($class))->getConstructor() : null;
         $keys = [];
-        foreach ((new ReflectionClass($class))->getConstructor()?->getParameters() ?? [] as $field) {
+        foreach ($constructor?->getParameters() ?? [] as $field) {
             $fieldType = $field->getType();
             if ($field->getAttributes(Input::class) !== [] && $fieldType instanceof ReflectionNamedType && $fieldType->isBuiltin() && $fieldType->getName() !== 'array') {
                 $keys[] = QueryKey::inputField($field);

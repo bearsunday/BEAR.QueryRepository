@@ -25,6 +25,7 @@ final class FakeEveryParam extends ResourceObject
         #[ResourceParam(uri: 'app://self/user?id=1#name')] string $nickname,
         #[CookieParam('tok')] string $tok,
         #[Input] string $name,
+        #[Input] FakeFilterInput $filter,
         #[InputFile] array $files,
         #[InputFile] FileUpload|ErrorFileUpload $file,
         int $perPage = 10,

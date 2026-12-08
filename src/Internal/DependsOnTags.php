@@ -323,13 +323,29 @@ final class DependsOnTags
                 $dependsOn = $attribute->newInstance();
                 $id = serialize([$dependsOn->uri, $dependsOn->key]);
                 if (! isset($declarations[$id])) {
-                    ($this->requiredParameterCheck)("{$onGet->class}::{$onGet->name}", $dependsOn);
+                    $this->check("{$onGet->class}::{$onGet->name}", $dependsOn);
                     $declarations[$id] = $dependsOn;
                 }
             }
         }
 
         return array_values($declarations);
+    }
+
+    /**
+     * A target whose constructor throws an exception is not checked; dependenciesOf() leaves the response unstored
+     *
+     * @throws TemplateLacksRequiredParameter
+     */
+    private function check(string $method, DependsOn $dependsOn): void
+    {
+        try {
+            ($this->requiredParameterCheck)($method, $dependsOn);
+        } catch (TemplateLacksRequiredParameter | Error $e) {
+            throw $e;
+        } catch (Throwable) {
+            return;
+        }
     }
 
     /**
