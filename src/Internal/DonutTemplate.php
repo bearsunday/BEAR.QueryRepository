@@ -9,6 +9,8 @@ use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use Override;
 
+use function array_map;
+use function preg_match_all;
 use function preg_replace_callback;
 use function rawurldecode;
 
@@ -43,5 +45,14 @@ final readonly class DonutTemplate implements DonutCompositionInterface
         $ro->headers = $this->headers;
         $ro->view = $view;
         $ro->code = $this->code;
+    }
+
+    /** {@inheritDoc} */
+    #[Override]
+    public function holes(): array
+    {
+        preg_match_all(ResourceDonut::URI_REGEX, $this->template, $matches);
+
+        return array_map(rawurldecode(...), $matches[1]);
     }
 }

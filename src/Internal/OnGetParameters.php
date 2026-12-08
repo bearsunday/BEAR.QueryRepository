@@ -70,6 +70,58 @@ final readonly class OnGetParameters
         return $required;
     }
 
+    /**
+     * @param array<array-key, mixed> $query
+     *
+     * @return bool whether the query lacks a parameter without a default that BEAR.Resource reads from it, so a request with it throws
+     */
+    public function lacksRequired(array $query): bool
+    {
+        foreach ($this->required() as $parameter) {
+            if ($parameter->isFromQuery() && $parameter->presentKey($query) === null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return bool whether a parameter takes its value from the request, such as a cookie */
+    public function readsWebContext(): bool
+    {
+        foreach ($this->parameters as $parameter) {
+            if ($parameter->readsWebContext()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<array-key, mixed> $query
+     *
+     * @return array<string, mixed> the arguments read back from the query, or else the defaults
+     */
+    public function arguments(array $query): array
+    {
+        $arguments = [];
+        foreach ($this->parameters as $parameter) {
+            // #[ResourceParam] fills it from another resource whatever the query holds, so its value cannot be read back
+            if ($parameter->isBound) {
+                continue;
+            }
+
+            $key = $parameter->presentKey($query);
+            if ($key !== null || $parameter->hasDefault()) {
+                /** @psalm-suppress MixedAssignment */
+                $arguments[$parameter->name] = $key !== null ? $query[$key] : $parameter->default();
+            }
+        }
+
+        return $arguments;
+    }
+
     /** @return list<string> */
     public function names(): array
     {

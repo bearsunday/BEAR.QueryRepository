@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace BEAR\QueryRepository\Internal;
 
 use BEAR\QueryRepository\CacheDependencyInterface;
+use BEAR\QueryRepository\Header;
 use BEAR\QueryRepository\Log\Context\DependencySkippedContext;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\Resource\AbstractRequest;
 use BEAR\Resource\Request;
 use BEAR\Resource\ResourceObject;
+use Closure;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 
 /** @internal */
@@ -35,22 +37,49 @@ final readonly class CacheDependencyCollector
     /** Materializes each child first: __toString() memoizes the run, __invoke() would execute the child again */
     public function collect(ResourceObject $ro): void
     {
-        $dependencies = $this->begin(new TagSet());
-        $this->declared($ro);
-        foreach (EmbeddedRequests::of($ro) as $request) {
-            $this->materialize($request);
-            $child = $request->resourceObject;
-            $this->depends($ro, $child, $dependencies->read($child));
+        try {
+            $this->dependsOnTags->storing($ro, function () use ($ro): void {
+                $dependencies = $this->begin(new TagSet());
+                $this->declared($ro);
+                foreach (EmbeddedRequests::of($ro) as $request) {
+                    $this->materialize($request);
+                    $child = $request->resourceObject;
+                    $this->depends($ro, $child, $dependencies->read($child));
+                }
+            });
+        } catch (DependencyNotRead) {
+            $this->forbidSharing($ro);
         }
     }
 
-    public function materials(ResourceObject $ro, Dependencies $dependencies): void
+    /**
+     * @param Closure(): T $write runs while $ro is still being stored: the donut it creates runs the children
+     *
+     * @return T
+     *
+     * @template T
+     */
+    public function materials(ResourceObject $ro, Dependencies $dependencies, Closure $write): mixed
     {
-        $this->declared($ro);
-        foreach (EmbeddedRequests::of($ro) as $request) {
-            $child = $request->resourceObject;
-            $this->depends($ro, $child, $dependencies->embedded($child));
-        }
+        return $this->dependsOnTags->storing($ro, function () use ($ro, $dependencies, $write): mixed {
+            try {
+                $this->declared($ro);
+                foreach (EmbeddedRequests::of($ro) as $request) {
+                    $child = $request->resourceObject;
+                    $this->depends($ro, $child, $dependencies->embedded($child));
+                }
+            } catch (DependencyNotRead) {
+                $this->forbidSharing($ro);
+            }
+
+            return $write();
+        });
+    }
+
+    /** A response that would miss a purge is stored neither here nor by a CDN */
+    public function forbidSharing(ResourceObject $ro): void
+    {
+        $ro->headers[Header::keyOf($ro->headers, Header::CACHE_CONTROL)] = 'no-store';
     }
 
     /** A #[ResourceParam] resource is gone by now, so the dependency is built from its URI */

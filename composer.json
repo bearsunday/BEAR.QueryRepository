@@ -24,6 +24,7 @@
         "psr/log": "^2.0 || ^3.0",
         "ray/aop": "^2.19.1",
         "ray/di": "^2.25",
+        "ray/input-query": "^1.1",
         "ray/psr-cache-module": "^1.6",
         "symfony/cache": "^6.4.12 || ^7.3 || ^8.0",
         "symfony/polyfill-php83": "^v1.32.0"

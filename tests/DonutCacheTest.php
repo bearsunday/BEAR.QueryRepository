@@ -51,6 +51,14 @@ class DonutCacheTest extends TestCase
         $this->assertSame($headers['Content-Type'], $ro->headers['Content-Type']);
     }
 
+    public function testHolesOfATemplate(): void
+    {
+        $template = 'a=' . ResourceDonut::placeholder('page://self/html/comment?id=1&name=a b') . ' b=' . ResourceDonut::placeholder('app://self/c');
+        $donut = new ResourceDonut(new DonutTemplate($template, [], 200), null, true);
+
+        $this->assertSame(['page://self/html/comment?id=1&name=a b', 'app://self/c'], $donut->holes());
+    }
+
     public function testGetUnchangedLastModified(): void
     {
         $ro = $this->resource->get('page://self/html/comment');
