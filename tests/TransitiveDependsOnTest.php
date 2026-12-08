@@ -8,6 +8,7 @@ use BEAR\QueryRepository\Cdn\AkamaiModule;
 use BEAR\QueryRepository\Exception\CacheStoreException;
 use BEAR\QueryRepository\Internal\CacheIdentityFactory;
 use BEAR\QueryRepository\Internal\GlobalServerContext;
+use BEAR\Resource\AssistedWebContextParam;
 use BEAR\Resource\Method;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\Uri;
@@ -561,6 +562,33 @@ class TransitiveDependsOnTest extends TestCase
     {
         $uri = 'app://self/transitive/paged-top';
         $ro = $this->resource->get($uri);
+        $this->assertFalse($this->isStored($uri));
+        $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
+    }
+
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function cookieProvider(): iterable
+    {
+        yield 'with the cookie' => [['tok' => 't']];
+        yield 'without it' => [[]];
+    }
+
+    /**
+     * What cookie-mid names depends on the cookie of each request, which its URI does not hold
+     *
+     * @param array<string, string> $cookie
+     */
+    #[DataProvider('cookieProvider')]
+    public function testAResourceThatDependsOnAResourceReadingACookieIsNotStored(array $cookie): void
+    {
+        $uri = 'app://self/transitive/cookie-top?id=1';
+        AssistedWebContextParam::setSuperGlobalsOnlyForTestingPurpose(['_COOKIE' => $cookie]);
+        try {
+            $ro = $this->resource->get($uri);
+        } finally {
+            AssistedWebContextParam::setSuperGlobalsOnlyForTestingPurpose([]);
+        }
+
         $this->assertFalse($this->isStored($uri));
         $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
     }

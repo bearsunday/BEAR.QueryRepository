@@ -6,9 +6,6 @@ namespace BEAR\QueryRepository\Internal;
 
 use Closure;
 use Ray\InputQuery\Attribute\Input;
-use Ray\InputQuery\Attribute\InputFile;
-use Ray\WebContextParam\Annotation\AbstractWebContextParam;
-use ReflectionAttribute;
 use ReflectionParameter;
 
 use function array_key_exists;
@@ -23,9 +20,6 @@ use function strtolower;
  */
 final readonly class QueryParameter
 {
-    /** Attributes with which BEAR.Resource fills a parameter other than with the query value under its name */
-    private const FILLED_OTHERWISE = [AbstractWebContextParam::class, Input::class, InputFile::class];
-
     public string $name;
     public string $snakeName;
 
@@ -48,20 +42,10 @@ final readonly class QueryParameter
         return $this->parameter->getDefaultValue();
     }
 
-    /** Whether BEAR.Resource passes it the query value under its name */
+    /** Whether the URI gives it a value only under its name in the query, as it does a web context parameter, whose context the URI does not hold */
     public function isFromQuery(): bool
     {
-        if ($this->isBound) {
-            return false;
-        }
-
-        foreach (self::FILLED_OTHERWISE as $attribute) {
-            if ($this->parameter->getAttributes($attribute, ReflectionAttribute::IS_INSTANCEOF) !== []) {
-                return false;
-            }
-        }
-
-        return true;
+        return ! $this->isBound && $this->parameter->getAttributes(Input::class) === [];
     }
 
     /** @param array<array-key, mixed> $query */

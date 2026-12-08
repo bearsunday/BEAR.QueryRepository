@@ -73,7 +73,7 @@ final readonly class OnGetParameters
     /**
      * @param array<array-key, mixed> $query
      *
-     * @return bool whether the query lacks a parameter without a default that BEAR.Resource reads from it, so a request with it throws
+     * @return bool whether the query lacks a parameter without a default that the URI gives only through it, so a request with it throws or reads the web context
      */
     public function lacksRequired(array $query): bool
     {
