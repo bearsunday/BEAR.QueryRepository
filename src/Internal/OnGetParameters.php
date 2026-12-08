@@ -73,6 +73,22 @@ final readonly class OnGetParameters
     /**
      * @param array<array-key, mixed> $query
      *
+     * @return bool whether the query lacks a parameter that has no default and no #[ResourceParam], so a request with it throws
+     */
+    public function lacksRequired(array $query): bool
+    {
+        foreach ($this->required() as $parameter) {
+            if (! $parameter->isBound && $parameter->presentKey($query) === null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<array-key, mixed> $query
+     *
      * @return array<string, mixed> the arguments read back from the query, or else the defaults
      */
     public function arguments(array $query): array

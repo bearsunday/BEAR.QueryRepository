@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Cdn\AkamaiModule;
 use BEAR\QueryRepository\Exception\CacheStoreException;
 use BEAR\QueryRepository\Internal\CacheIdentityFactory;
 use BEAR\QueryRepository\Internal\GlobalServerContext;
@@ -122,6 +123,8 @@ class TransitiveDependsOnTest extends TestCase
             'body-x -> body-y -> body-x, body-y -> c, each named by the body' => ["{$t}/body-x?id=1", "{$t}/body-y?id=1", "{$t}/c?id=cycle-1", true],
             'param-top -> param-mid, not cached, whose embed takes its id from a #[ResourceParam]' => ["{$t}/param-top?id=1", "{$t}/param-mid?id=1", "{$t}/param-leaf?id=leaf-1", false],
             'cached-param-top -> cached-param-mid, whose embed takes its id from a #[ResourceParam]' => ["{$t}/cached-param-top?id=1", "{$t}/cached-param-mid?id=1", "{$t}/param-leaf?id=leaf-1", true],
+            'initial-body-top -> initial-body-mid, whose body starts by naming another c' => ["{$t}/initial-body-top?id=1", "{$t}/initial-body-mid?id=1", "{$t}/c?id=initial-1", false],
+            'add-query-top -> add-query-mid, whose onGet() adds the id of the c it embeds' => ["{$t}/add-query-top?id=1", "{$t}/add-query-mid?id=1", "{$t}/c?id=added-1", false],
         ];
     }
 
@@ -551,6 +554,53 @@ class TransitiveDependsOnTest extends TestCase
         $keys = explode(' ', $a->headers[Header::SURROGATE_KEY] ?? '');
         $this->assertContains($this->tag('app://self/transitive/b?id=1'), $keys);
         $this->assertContains($this->tag('app://self/transitive/c?id=1'), $keys);
+    }
+
+    public function testAResourceThatDependsOnAUriLackingARequiredParameterIsNotStored(): void
+    {
+        $uri = 'app://self/transitive/paged-top';
+        $ro = $this->resource->get($uri);
+        $this->assertFalse($this->isStored($uri));
+        $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
+    }
+
+    /** error-mid names c from a body its 404 does not hold */
+    public function testADependencyThatAnswersAnErrorNamesNothing(): void
+    {
+        $uri = 'app://self/transitive/error-top?id=1';
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/error-mid?id=1'));
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    /** A purge of a URI reaches its entries with any defaulted parameter, so it reaches what depends on one of them */
+    public function testAPurgeReachesWhatDependsOnTheUriWithADefaultedParameter(): void
+    {
+        $uri = 'app://self/transitive/variant-top?id=1';
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/optional-param?id=1'));
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    /** AkamaiModule stores the keys of a page under Edge-Cache-Tag */
+    public function testAStoredPageGivesItsKeysUnderAkamai(): void
+    {
+        $module = ModuleFactory::getInstance('FakeVendor\HelloWorld');
+        $module->override(new AkamaiModule());
+        $injector = new Injector($module, __DIR__ . '/tmp');
+        $resource = $injector->getInstance(ResourceInterface::class);
+        $repository = $injector->getInstance(QueryRepositoryInterface::class);
+        $uri = new Uri('app://self/transitive/page-top?id=1');
+        $resource->get('page://self/transitive/keyed?id=1');
+        $resource->get((string) $uri);
+        $this->assertNotNull($repository->get($uri));
+
+        $repository->purge(new Uri('app://self/transitive/c?id=keyed-1'));
+        $this->assertNull($repository->get($uri));
     }
 
     private function isStored(string $uri): bool
