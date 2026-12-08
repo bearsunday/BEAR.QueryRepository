@@ -604,6 +604,17 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertFalse($this->isStored($uri));
     }
 
+    /** missing-mid is read from its query without running it */
+    public function testAnEmbedOfAUriWithNoResourceNamesNothingFurther(): void
+    {
+        $uri = 'app://self/transitive/missing-top';
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/missing-mid'));
+        $this->assertFalse($this->isStored($uri));
+    }
+
     /** unavailable-mid names c from a body its 503 does not hold */
     public function testAResourceThatDependsOnAServerErrorIsNotStored(): void
     {
