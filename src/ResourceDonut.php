@@ -131,6 +131,12 @@ final readonly class ResourceDonut
         return $this->storageTags;
     }
 
+    /** @return list<string> the URI of each request it embeds again */
+    public function holes(): array
+    {
+        return $this->composition->holes();
+    }
+
     private function hashContent(string $view): string
     {
         return hash('sha256', $view);

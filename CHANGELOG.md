@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - `#[DependsOn]` is transitive: an entry also carries the tags of what its dependencies depend on, so a write to any of them invalidates it. A dependency that is not stored is run when its `#[DependsOn]` needs its body to name a URI, and an exception it throws fails the GET that stores the entry; a `CacheStoreException` degrades it, so the response is served and not stored.
+- What a resource read through `#[ResourceParam]` depends on is carried too. When what a dependency depends on cannot be read, such as a `_self` `#[Embed]` whose `src` uses a `#[ResourceParam]` value, the response is sent with `Cache-Control: no-store` and is not stored.
 
 ## [1.21.0] - 2026-12-06
 

@@ -9,6 +9,7 @@ use BEAR\QueryRepository\ResourceState;
 use BEAR\QueryRepository\ResourceStorageInterface;
 use BEAR\QueryRepository\UriTagInterface;
 use BEAR\RepositoryModule\Annotation\DependsOn;
+use BEAR\Resource\AbstractRequest;
 use BEAR\Resource\Annotation\Embed;
 use BEAR\Resource\Exception\ResourceNotFoundException;
 use BEAR\Resource\Exception\SchemeException;
@@ -19,6 +20,7 @@ use Closure;
 use ReflectionClass;
 use ReflectionMethod;
 
+use function array_intersect;
 use function array_keys;
 use function array_map;
 use function array_merge;
@@ -32,9 +34,10 @@ use function str_starts_with;
 use function uri_template;
 
 /**
- * The tag of each URI a resource's #[DependsOn] declarations expand to, and the tags that URI depends on in turn; a class's declarations are read once
+ * The tag of each URI a resource's #[DependsOn] declarations expand to and each resource its #[ResourceParam] reads, and the tags that URI depends on in turn;
+ * a class's declarations are read once
  *
- * @psalm-type Returned = array{ro: ResourceObject, keys: list<string>, declared: list<string>, embedded: list<string>}
+ * @psalm-type Returned = array{ro: ResourceObject, keys: list<string>, declared: list<string>, embedded: list<string>|null}
  * @internal
  */
 final class DependsOnTags
@@ -58,14 +61,19 @@ final class DependsOnTags
         private readonly ResourceInterface $resource,
         private readonly ResourceStorageInterface $storage,
         private readonly CacheIdentityFactory $identityFactory,
+        private readonly ResourceParamSources $resourceParamSources,
     ) {
     }
 
-    /** @return TagSet|null what onGet() declares; null when it declares nothing */
+    /**
+     * @return TagSet|null what onGet() declares; null when it declares nothing
+     *
+     * @throws DependencyNotRead
+     */
     public function declared(ResourceObject $ro): TagSet|null
     {
         $onGet = $this->onGet[$ro::class] ??= $this->declarations($ro);
-        if ($onGet === []) {
+        if ($onGet === [] && $this->resourceParamSources->uris($ro) === []) {
             return null;
         }
 
@@ -153,7 +161,7 @@ final class DependsOnTags
 
     /**
      * What a resource being stored gives from the response it returned; otherwise the keys of the URI's stored entry, or without one,
-     * what its #[DependsOn] and #[Embed] name from its query.
+     * what its #[DependsOn], #[ResourceParam] and #[Embed] name from its query.
      *
      * @param array<string, true> $visited
      *
@@ -181,8 +189,8 @@ final class DependsOnTags
     }
 
     /**
-     * What the #[DependsOn] and #[Embed] of a URI that is not stored name from its query; while the URI is run, a declaration
-     * that names nothing from the query is left out.
+     * What the #[DependsOn], #[ResourceParam] and #[Embed] of a URI that is not stored name from its query, and the keys of what its #[ResourceParam] reads.
+     * A URI being run cannot give what it names from its body.
      *
      * @param array<string, true> $visited
      *
@@ -196,16 +204,21 @@ final class DependsOnTags
 
         $onGet = $this->onGet[$ro::class] ??= $this->declarations($ro);
         $expanded = $this->expanded($ro, $onGet);
-        if (! in_array([], $expanded, true) || ($this->inProgress[$id] ?? null) === true) {
-            return $this->tags([...array_merge(...$expanded), ...$this->embedded($ro)], $visited);
+        $embedded = $this->embedded($ro);
+        if (! in_array([], $expanded, true) && $embedded !== null) {
+            return [...$this->resourceParamSources->tags($ro)->toArray(), ...$this->tags([...array_merge(...$expanded), ...$this->resourceParamSources->uris($ro), ...$embedded], $visited)];
+        }
+
+        if (($this->inProgress[$id] ?? null) === true) {
+            throw new DependencyNotRead((string) $ro->uri);
         }
 
         return $this->dependenciesFromBody($ro, $id, $visited);
     }
 
     /**
-     * A declaration that names nothing from the query needs the body: the keys of its stored donut are read, as a donut answers
-     * without running onGet() and renders what it embeds again; without one, the URI is run, and stored when it is #[Cacheable].
+     * A declaration that names nothing from the query, or an embed with a #[ResourceParam] variable, needs the body. A stored donut answers without running onGet()
+     * and renders its holes again, so its keys and its holes are read; without one, the URI is run, and stored when it is #[Cacheable].
      * When the run does not store it, what its body names and the keys of its response are read.
      *
      * @param array<string, true> $visited
@@ -216,7 +229,7 @@ final class DependsOnTags
     {
         $donut = $this->storage->getDonut($ro->uri);
         if ($donut instanceof ResourceDonut) {
-            return [...$donut->getStorageTags(), ...$this->tags($this->embedded($ro), $visited)];
+            return [...$donut->getStorageTags(), ...$this->tags($this->embedded($ro, $donut->holes()) ?? throw new DependencyNotRead((string) $ro->uri), $visited)];
         }
 
         $ran = $this->ran[$id] ??= $this->run($id, (string) $ro->uri);
@@ -228,7 +241,7 @@ final class DependsOnTags
         return $this->dependenciesOfReturned($this->returned($ran), $visited);
     }
 
-    /** @return Returned $ro, the keys of its response and the URIs its #[DependsOn] and #[Embed] name */
+    /** @return Returned $ro, the keys of its response and the URIs its #[DependsOn], #[ResourceParam] and #[Embed] name */
     private function returned(ResourceObject $ro): array
     {
         $keys = TagSet::ofHeaders($ro->headers)->toArray();
@@ -249,7 +262,9 @@ final class DependsOnTags
      */
     private function dependenciesOfReturned(array $returned, array &$visited): array
     {
-        return [...$returned['keys'], ...$this->tags([...$returned['declared'], ...$returned['embedded']], $visited)];
+        $embedded = $returned['embedded'] ?? throw new DependencyNotRead((string) $returned['ro']->uri);
+
+        return [...$returned['keys'], ...$this->resourceParamSources->tags($returned['ro'])->toArray(), ...$this->tags([...$returned['declared'], ...$embedded], $visited)];
     }
 
     private function run(string $id, string $uri): ResourceObject
@@ -262,26 +277,64 @@ final class DependsOnTags
         }
     }
 
-    /** @return list<string> the URIs BEAR.Resource embeds from the #[Embed] on onGet(): every _self, and the last under each other rel */
-    private function embedded(ResourceObject $ro): array
+    /**
+     * A src with a #[ResourceParam] variable is read from the request the body holds under its rel; a _self keeps none.
+     *
+     * @param list<string>|null $holes what a stored donut embeds again, read in place of each rel
+     *
+     * @return list<string>|null the URIs BEAR.Resource embeds from the #[Embed] on onGet(): every _self, and the last under each other rel;
+     *                           null when one of them cannot be read
+     */
+    private function embedded(ResourceObject $ro, array|null $holes = null): array|null
     {
-        $arguments = $this->arguments($ro, OnGetParameters::of($ro));
-        $selfLinks = [];
+        $onGet = OnGetParameters::of($ro);
+        $arguments = $onGet->arguments($ro->uri->query);
+        $bound = array_keys($onGet->bound());
+        $uris = [];
         $byRel = [];
         foreach ((new ReflectionMethod($ro, 'onGet'))->getAttributes(Embed::class) as $attribute) {
             $embed = $attribute->newInstance();
             $src = str_starts_with($embed->src, '/') ? "{$ro->uri->scheme}://{$ro->uri->host}{$embed->src}" : $embed->src;
-            $uri = uri_template($src, $arguments);
-            if ($embed->rel === self::SELF_LINK) {
-                $selfLinks[] = $uri;
+            if ($embed->rel !== self::SELF_LINK) {
+                $byRel[$embed->rel] = $src;
 
                 continue;
             }
 
-            $byRel[$embed->rel] = $uri;
+            if ($this->isBound($src, $bound)) {
+                return null;
+            }
+
+            $uris[] = uri_template($src, $arguments);
         }
 
-        return [...$selfLinks, ...array_values($byRel)];
+        if ($holes !== null) {
+            return [...$uris, ...$holes];
+        }
+
+        $body = (array) $ro->body;
+        foreach ($byRel as $rel => $src) {
+            if (! $this->isBound($src, $bound)) {
+                $uris[] = uri_template($src, $arguments);
+
+                continue;
+            }
+
+            $request = $body[$rel] ?? null;
+            if (! $request instanceof AbstractRequest) {
+                return null;
+            }
+
+            $uris[] = $request->toUri();
+        }
+
+        return $uris;
+    }
+
+    /** @param list<string> $bound */
+    private function isBound(string $src, array $bound): bool
+    {
+        return array_intersect($this->uriTemplates->variables($src), $bound) !== [];
     }
 
     /** @return list<DependsOn> the declarations on onGet(), including an onGet() the class overrides, each URI and key once */
@@ -301,11 +354,11 @@ final class DependsOnTags
     /**
      * @param list<DependsOn> $declarations
      *
-     * @return list<string> the URIs
+     * @return list<string> the URIs the declarations expand to, and each resource a #[ResourceParam] reads
      */
     private function fromResult(ResourceObject $ro, array $declarations): array
     {
-        return array_merge(...$this->expanded($ro, $declarations));
+        return [...array_merge(...$this->expanded($ro, $declarations)), ...$this->resourceParamSources->uris($ro)];
     }
 
     /**
@@ -317,29 +370,8 @@ final class DependsOnTags
     {
         $onGet = OnGetParameters::of($ro);
         $source = sprintf('%s onGet()', (string) $ro->uri);
-        $expansion = new DependsOnExpansion($this->uriTemplates, $source, is_array($ro->body) ? $ro->body : [], $this->arguments($ro, $onGet), $onGet->names(), array_keys($onGet->bound()));
+        $expansion = new DependsOnExpansion($this->uriTemplates, $source, is_array($ro->body) ? $ro->body : [], $onGet->arguments($ro->uri->query), $onGet->names(), array_keys($onGet->bound()));
 
         return array_map(fn (DependsOn $dependsOn): array => $expansion->uris($dependsOn, $this->rows->of($ro, $dependsOn->key)), $declarations);
-    }
-
-    /** @return array<string, mixed> the onGet() arguments read back from the query and the defaults */
-    private function arguments(ResourceObject $ro, OnGetParameters $onGet): array
-    {
-        $query = $ro->uri->query;
-        $arguments = [];
-        foreach ($onGet->all() as $parameter) {
-            // #[ResourceParam] fills it from another resource whatever the query holds, so its value cannot be read back
-            if ($parameter->isBound) {
-                continue;
-            }
-
-            $key = $parameter->presentKey($query);
-            if ($key !== null || $parameter->hasDefault()) {
-                /** @psalm-suppress MixedAssignment */
-                $arguments[$parameter->name] = $key !== null ? $query[$key] : $parameter->default();
-            }
-        }
-
-        return $arguments;
     }
 }

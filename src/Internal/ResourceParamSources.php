@@ -55,8 +55,8 @@ final readonly class ResourceParamSources
         return $tags;
     }
 
-    /** @return list<string> */
-    private function uris(ResourceObject $ro): array
+    /** @return list<string> the URI of each resource read, without the fragment that names the value */
+    public function uris(ResourceObject $ro): array
     {
         if (! method_exists($ro, 'onGet')) {
             return [];

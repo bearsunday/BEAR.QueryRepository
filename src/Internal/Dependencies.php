@@ -19,6 +19,7 @@ final class Dependencies
 {
     /** @var array<string, TagSet|null> by class and URI; null when the resource declares nothing and passes nothing up */
     private array $found = [];
+    private bool $complete = true;
 
     public function __construct(
         private TagSet $keys,
@@ -32,8 +33,19 @@ final class Dependencies
     /** Adds the tags of a hole, including its group tag so that a purge of its bare URI reaches the page */
     public function hole(ResourceObject $ro): void
     {
-        $this->embedded($ro);
+        try {
+            $this->embedded($ro);
+        } catch (DependencyNotRead) {
+            $this->complete = false;
+        }
+
         $this->keys = $this->keys->merge($this->cacheTags->tags($ro));
+    }
+
+    /** @return bool false when what a hole depends on could not be read */
+    public function isComplete(): bool
+    {
+        return $this->complete;
     }
 
     /**

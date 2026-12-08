@@ -120,7 +120,108 @@ class TransitiveDependsOnTest extends TestCase
             'body-top -> body-mid -> c named by its body' => ["{$t}/body-top?id=1", "{$t}/body-mid?id=1", "{$t}/c?id=c-1", true],
             'plain-top -> plain-mid, not cached, -> c named by its body' => ["{$t}/plain-top?id=1", "{$t}/plain-mid?id=1", "{$t}/c?id=plain-1", false],
             'body-x -> body-y -> body-x, body-y -> c, each named by the body' => ["{$t}/body-x?id=1", "{$t}/body-y?id=1", "{$t}/c?id=cycle-1", true],
+            'param-top -> param-mid, not cached, whose embed takes its id from a #[ResourceParam]' => ["{$t}/param-top?id=1", "{$t}/param-mid?id=1", "{$t}/param-leaf?id=leaf-1", false],
+            'cached-param-top -> cached-param-mid, whose embed takes its id from a #[ResourceParam]' => ["{$t}/cached-param-top?id=1", "{$t}/cached-param-mid?id=1", "{$t}/param-leaf?id=leaf-1", true],
         ];
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function resourceParamProvider(): array
+    {
+        $t = 'app://self/transitive';
+
+        return [
+            'param-top -> param-mid, run for its body' => ["{$t}/param-top?id=1"],
+            'cached-param-top -> cached-param-mid, stored by its run' => ["{$t}/cached-param-top?id=1"],
+            'param-plain-top -> param-plain-mid, read from its query' => ["{$t}/param-plain-top?id=1"],
+        ];
+    }
+
+    #[DataProvider('resourceParamProvider')]
+    public function testAWriteToWhatADependencyReadsThroughItsResourceParamInvalidatesTheResource(string $uri): void
+    {
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/param-source?id=2'));
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/param-source?id=1'));
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function sourceDependencyProvider(): array
+    {
+        $t = 'app://self/transitive';
+
+        return [
+            'dependent-source-reader reads dependent-source' => ["{$t}/dependent-source-reader?id=1"],
+            'dependent-source-top -> dependent-source-plain-reader, read from its query' => ["{$t}/dependent-source-top?id=1"],
+        ];
+    }
+
+    /** dependent-source is not cached: what it depends on is read from its declarations */
+    #[DataProvider('sourceDependencyProvider')]
+    public function testAWriteToWhatAResourceParamSourceDependsOnInvalidatesTheResource(string $uri): void
+    {
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/param-leaf?id=leaf-2'));
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/param-leaf?id=leaf-1'));
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function cycleProvider(): array
+    {
+        $t = 'app://self/transitive';
+
+        return [
+            'cycle-top -> cycle-mid, stored by its run' => ["{$t}/cycle-top?id=1"],
+            'cycle-plain-top -> cycle-plain-mid, run for its body' => ["{$t}/cycle-plain-top?id=1"],
+        ];
+    }
+
+    /** The source depends on the mid, which reads it while the mid is run for the top: the source is not stored then */
+    #[DataProvider('cycleProvider')]
+    public function testAWriteToWhatASourceThatIsNotStoredDependsOnInvalidatesTheResource(string $uri): void
+    {
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/c?id=q-2'));
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/c?id=q-1'));
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    /** cycle-source depends on cycle-mid, which is being run when it reads cycle-source */
+    public function testAResourceThatDependsOnAResourceBeingRunIsStoredByItsOwnGet(): void
+    {
+        $source = 'app://self/transitive/cycle-source?id=1';
+        $this->resource->get('app://self/transitive/cycle-top?id=1');
+        $this->assertFalse($this->isStored($source));
+
+        $this->resource->get($source);
+        $this->assertTrue($this->isStored($source));
+
+        $this->repository->purge(new Uri('app://self/transitive/c?id=mid-1'));
+        $this->assertFalse($this->isStored($source));
+    }
+
+    /** BEAR.Resource keeps no request for a _self embed, and the src of the one in self-param-mid takes a #[ResourceParam] variable */
+    public function testAResourceThatDependsOnWhatCannotBeReadIsNotStored(): void
+    {
+        $uri = 'app://self/transitive/self-param-top?id=1';
+        $ro = $this->resource->get($uri);
+        $this->assertFalse($this->isStored($uri));
+        $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
+        $this->assertArrayNotHasKey(Header::SURROGATE_KEY, $ro->headers);
     }
 
     /** A dependency that is not stored and names what it depends on from its body is run, and stored when it is #[Cacheable] */
@@ -281,6 +382,51 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertTrue($this->isStored($uri));
 
         $this->repository->purge(new Uri('app://self/transitive/donut-child?id=1'));
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    /** The src of what donut-param-mid embeds takes a #[ResourceParam] variable: its stored donut names the URI */
+    public function testAStoredDonutGivesWhatItEmbedsThroughAResourceParam(): void
+    {
+        $uri = 'app://self/transitive/donut-param-top?id=1';
+        $this->resource->get('app://self/transitive/donut-param-mid?id=1');
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/param-leaf?id=leaf-2'));
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/param-leaf?id=leaf-1'));
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function donutCannotBeReadProvider(): array
+    {
+        return [
+            'self-param-page -> self-param-mid' => ['app://self/transitive/self-param-page?id=1'],
+            'self-param-hole-page embeds self-param-top' => ['app://self/transitive/self-param-hole-page?id=1'],
+        ];
+    }
+
+    #[DataProvider('donutCannotBeReadProvider')]
+    public function testADonutThatDependsOnWhatCannotBeReadIsNotStored(string $uri): void
+    {
+        $ro = $this->resource->get($uri);
+        $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
+        $this->assertFalse($this->isStored($uri));
+    }
+
+    /** A purge of c drops the view of self-donut-dep and keeps its donut, from which the _self embed cannot be read */
+    public function testADonutRenderedAgainWithAHoleThatDependsOnWhatCannotBeReadIsNotStored(): void
+    {
+        $uri = 'app://self/transitive/self-donut-page?id=1';
+        $this->resource->get($uri);
+        $this->assertTrue($this->isStored($uri));
+
+        $this->repository->purge(new Uri('app://self/transitive/c?id=self-1'));
+        $ro = $this->resource->get($uri);
+        $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
         $this->assertFalse($this->isStored($uri));
     }
 

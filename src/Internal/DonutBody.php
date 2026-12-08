@@ -9,6 +9,7 @@ use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\ResourceObject;
 use Override;
 
+use function array_values;
 use function assert;
 
 /**
@@ -54,5 +55,12 @@ final readonly class DonutBody implements DonutCompositionInterface
         }
 
         $ro->code = $this->code;
+    }
+
+    /** {@inheritDoc} */
+    #[Override]
+    public function holes(): array
+    {
+        return array_values($this->embeds);
     }
 }
