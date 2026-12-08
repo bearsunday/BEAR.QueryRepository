@@ -596,6 +596,19 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
     }
 
+    /** A stored entry of a resource reading a cookie holds what the cookie of the request that stored it names */
+    public function testAResourceThatDependsOnAStoredResourceReadingACookieIsNotStored(): void
+    {
+        $dependency = 'app://self/transitive/stored-cookie-mid';
+        $this->resource->get($dependency);
+        $this->assertTrue($this->isStored($dependency));
+
+        $uri = 'app://self/transitive/stored-cookie-top';
+        $ro = $this->resource->get($uri);
+        $this->assertFalse($this->isStored($uri));
+        $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
+    }
+
     /** error-mid names c from a body its 404 does not hold */
     public function testADependencyThatAnswersAClientErrorNamesNothing(): void
     {
