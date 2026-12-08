@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Internal;
 
+use BEAR\QueryRepository\Exception\TemplateLacksRequiredParameter;
+use BEAR\QueryRepository\Internal\NamedParam\NamedParams;
 use BEAR\QueryRepository\ResourceDonut;
 use BEAR\QueryRepository\ResourceState;
 use BEAR\QueryRepository\ResourceStorageInterface;
@@ -17,6 +19,7 @@ use BEAR\Resource\ResourceObject;
 use BEAR\Resource\Uri;
 use Closure;
 use Error;
+use Ray\Aop\WeavedInterface;
 use ReflectionClass;
 use Throwable;
 
@@ -49,6 +52,7 @@ final class DependsOnTags
     private array $ran = [];
     private int $depth = 0;
 
+    /** @SuppressWarnings("PHPMD.ExcessiveParameterList") */
     public function __construct(
         private readonly DependsOnRows $rows,
         private readonly UriTemplates $uriTemplates,
@@ -59,6 +63,7 @@ final class DependsOnTags
         private readonly ResourceParamSources $resourceParamSources,
         private readonly BaseUriTag $baseUriTag,
         private readonly EmbeddedUris $embeddedUris,
+        private readonly RequiredParameterCheck $requiredParameterCheck,
     ) {
     }
 
@@ -182,7 +187,7 @@ final class DependsOnTags
             throw new DependencyNotRead($uri, 0, $e);
         }
 
-        if (method_exists($ro, 'onGet') && OnGetParameters::of($ro)->readsWebContext()) {
+        if (method_exists($ro, 'onGet') && NamedParams::onGet($ro)->readsWebContext()) {
             throw new DependencyNotRead((string) $ro->uri);
         }
 
@@ -246,10 +251,6 @@ final class DependsOnTags
             return [...$donut->getStorageTags(), ...$this->tags(($this->embeddedUris)($ro, $donut->holes()) ?? throw new DependencyNotRead((string) $ro->uri), $visited)];
         }
 
-        if (OnGetParameters::of($ro)->lacksRequired($ro->uri->query)) {
-            throw new DependencyNotRead((string) $ro->uri);
-        }
-
         $ran = $this->ran[$id] ??= $this->run($id, (string) $ro->uri);
         if ($ran->code >= Code::ERROR) {
             throw new DependencyNotRead((string) $ro->uri);
@@ -303,14 +304,28 @@ final class DependsOnTags
         }
     }
 
-    /** @return list<DependsOn> the declarations on onGet(), including an onGet() the class overrides, each URI and key once */
+    /**
+     * @return list<DependsOn> the declarations on onGet(), including an onGet() the class overrides, each URI and key once
+     *
+     * @throws TemplateLacksRequiredParameter
+     */
     private function declarations(ResourceObject $ro): array
     {
         $declarations = [];
         for ($ref = new ReflectionClass($ro); $ref !== false && $ref->hasMethod('onGet'); $ref = $ref->getParentClass()) {
-            foreach ($ref->getMethod('onGet')->getAttributes(DependsOn::class) as $attribute) {
+            // The class Ray.Aop weaves repeats the attributes of the class it extends
+            if ($ref->implementsInterface(WeavedInterface::class)) {
+                continue;
+            }
+
+            $onGet = $ref->getMethod('onGet');
+            foreach ($onGet->getAttributes(DependsOn::class) as $attribute) {
                 $dependsOn = $attribute->newInstance();
-                $declarations[serialize([$dependsOn->uri, $dependsOn->key])] ??= $dependsOn;
+                $id = serialize([$dependsOn->uri, $dependsOn->key]);
+                if (! isset($declarations[$id])) {
+                    ($this->requiredParameterCheck)("{$onGet->class}::{$onGet->name}", $dependsOn);
+                    $declarations[$id] = $dependsOn;
+                }
             }
         }
 
@@ -334,9 +349,9 @@ final class DependsOnTags
      */
     private function expanded(ResourceObject $ro, array $declarations): array
     {
-        $onGet = OnGetParameters::of($ro);
+        $onGet = NamedParams::onGet($ro);
         $source = sprintf('%s onGet()', (string) $ro->uri);
-        $expansion = new DependsOnExpansion($this->uriTemplates, $source, is_array($ro->body) ? $ro->body : [], $onGet->arguments($ro->uri->query), $onGet->names(), array_keys($onGet->bound()));
+        $expansion = new DependsOnExpansion($this->uriTemplates, $source, is_array($ro->body) ? $ro->body : [], $onGet->arguments($ro->uri->query), $onGet->names(), array_keys($onGet->resourceParams));
 
         return array_map(fn (DependsOn $dependsOn): array => $expansion->uris($dependsOn, $this->rows->of($ro, $dependsOn->key)), $declarations);
     }

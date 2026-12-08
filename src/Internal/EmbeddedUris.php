@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Internal;
 
+use BEAR\QueryRepository\Internal\NamedParam\NamedParams;
 use BEAR\Resource\AbstractRequest;
 use BEAR\Resource\Annotation\Embed;
 use BEAR\Resource\Exception\ResourceNotFoundException;
@@ -42,9 +43,9 @@ final readonly class EmbeddedUris
      */
     public function __invoke(ResourceObject $ro, array|null $holes = null): array|null
     {
-        $onGet = OnGetParameters::of($ro);
+        $onGet = NamedParams::onGet($ro);
         $arguments = $onGet->arguments($ro->uri->query);
-        $bound = array_keys($onGet->bound());
+        $bound = array_keys($onGet->resourceParams);
         $uris = [];
         $byRel = [];
         foreach ((new ReflectionMethod($ro, 'onGet'))->getAttributes(Embed::class) as $attribute) {
@@ -102,7 +103,7 @@ final readonly class EmbeddedUris
             return $uri;
         }
 
-        return method_exists($embedded, 'onGet') && OnGetParameters::of($embedded)->lacksRequired($embedded->uri->query) ? null : $uri;
+        return method_exists($embedded, 'onGet') && NamedParams::onGet($embedded)->lacking($embedded->uri->query) !== [] ? null : $uri;
     }
 
     /** @param list<string> $bound */
