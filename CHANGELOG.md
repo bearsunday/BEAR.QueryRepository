@@ -7,12 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-07
+
 ### Added
 - `#[PurgeAll]` on a write method invalidates the application key of `AppSurrogateKeyModule` after a response below 400 on the server, and is recorded in the `command` log scope. The CDN purge needs a bound `PurgerInterface`, such as the one from `FastlyModule`; the default `NullPurger` skips it. Without `AppSurrogateKeyModule` the write throws `AppSurrogateKeyNotBound` before it runs.
-
-## [1.21.0] - 2026-12-06
-
-### Added
 - `StoragePdoModule($dsnEnv, $usernameEnv, $passwordEnv, $options, $defaultLifetime, $marshallingOptions)` backed by Symfony 8.2's `PdoTagAwareAdapter`: reads are a single primary-key `SELECT`, invalidations physically delete rows via `cache_tags`, credentials are read from environment variables at runtime via `Ray\Di\EnvProvider`, and `$defaultLifetime` defaults to 8,640,000 seconds (100 days; pass `0` explicitly for no expiry). Schedule periodic `prune()` calls to reclaim orphaned `cache_tags` rows. An unreachable PDO store degrades cached GETs and throws `CacheStoreException` on direct writes.
 - `StorageRedisEnvModule($dsnEnv, $options, $defaultLifetime, $marshallingOptions)`: same Redis pool setup as `StorageRedisDsnModule`, but resolves the DSN from an environment variable at runtime via `Ray\Di\EnvProvider` so credentials are never compiled into DI bindings. Unlike `StoragePdoModule`, `$defaultLifetime` `0` or below still uses 8,640,000 seconds so every Redis key stays evictable.
 - `StorageMemcachedEnvModule($serversEnv)`: same Memcached pool setup as `StorageMemcachedModule`, resolving the server list from an environment variable at runtime via `Ray\Di\EnvProvider`.
@@ -22,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `#[DependsOn(uri: ..., key: ...)]`: `key` names the rows in the body `onGet()` returns, so `#[DependsOn(uri: 'app://self/article?id={id}', key: 'articles')]` with `$this->body['articles'] = [['id' => 1, ...], ['id' => 2, ...]]` depends on `?id=1` and `?id=2`; a row that lacks the variable is skipped, an empty list names no URI, a variable no row holds is read from the body's top level, then from the arguments, and rows that hold none of the template's variables throw `DependsOnNotExpandable`. A body or row list that can be read only once, such as a `Generator`, is left in the body as an `ArrayIterator` with every row, under the keys it yielded unless a key repeats, as with `yield from`, which leaves a list.
 
 ### Changed
+- Reorganized `src/` so public API types remain at the top level, top-level public `*Module` classes live in `src/Module/` (keeping the `BEAR\QueryRepository` namespace via PSR-4 for full BC; CDN modules `FastlyModule` and `AkamaiModule` remain in `src/Cdn/` under `BEAR\QueryRepository\Cdn`), `@internal` AOP interceptors moved to `BEAR\QueryRepository\Interceptor\*`, and `@internal` implementation classes moved to `BEAR\QueryRepository\Internal\*`.
 - Requires `ray/di` 2.25 or later (`EnvProvider`).
 - When `save()` returns `false` or throws on a native tag-aware adapter (such as `PdoTagAwareAdapter`), `ResourceStorage` attempts `deleteItem()` so a partial write does not leave an untagged entry behind.
 - `ResourceDonut`, `ResourceBodyEvaluator` and `RefreshAnnotatedCommand` are `@internal`: depend on the interfaces they implement and the modules that bind them. `RefreshAnnotatedCommand`'s constructor and `ResourceDonut::create()`/`refresh()` take new arguments, so code that builds them with `new` has to take them from the injector instead.
@@ -29,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `HttpCache` and `CliHttpCache` take only the `ConditionalRequest` they answer with, and `UriTag`, `EtagSetter` and `Log\Session` require their dependency. Code that builds them with `new` has to pass it, or take them from the injector.
 - `#[Cacheable]`'s `expirySecond` is documented as `non-negative-int`, so PHPStan and Psalm report a negative literal; a negative value is stored as no lifetime.
 - The classes in `src-deprecated/` and `src-annotation-deprecated/` are kept as they were in 1.20.2 and are no longer maintained; `StorageRedisCacheProvider`, `StorageMemcachedCacheProvider`, `NamespacedCacheProvider` and `ResourceStorageCacheableTrait` no longer work, as the qualifiers and classes they use are removed. `RepositoryLoggerInterface` is still bound to `RepositoryLogger` and receives no cache event; read the log from `SemanticLoggerInterface` with `#[CacheLog]`.
-- **Behaviour change**: the log modules record with one logger per process and flush it at shutdown with the new `Log\LogFlush`, so bindings of `Log\LogSinkInterface`, `Log\SessionStoreInterface` and `Log\ConcurrentRuntimeInterface` are no longer read. Those interfaces, `Log\ShutdownFlush`, `Log\HostRuntime`, `Log\ProcessSession`, `Log\Session`, `Log\SafeSemanticLogger` and their providers are deprecated, kept in `src-deprecated/Log/` and no longer bound; a host that keeps its process across requests binds its own `SemanticLoggerInterface` with `#[CacheLog]`, takes `LogFlush` from the injector and calls `flush()` at the end of each request.
+- **Behaviour change**: the log modules record with one logger per process and flush it at shutdown with the new `Log\LogFlush`, so bindings of `Log\LogSinkInterface`, `Log\SessionStoreInterface` and `Log\ConcurrentRuntimeInterface` are no longer read. Those interfaces, `Log\ShutdownFlush`, `Log\HostRuntime`, `Log\ProcessSession`, `Log\Session`, `Log\SafeSemanticLogger` and their providers are deprecated, kept in `src-deprecated/Log/` and no longer bound; a host that keeps its process across requests binds its own `SemanticLoggerInterface` with `#[CacheLog]`, takes `LogFlush` from the injector and calls `flush()` at the end of each request. In tests that need an active `#[CacheLog]` binding without disk I/O, install `new ProdQueryRepositoryLogModule('php://memory')` or bind a custom `SemanticLoggerInterface` (note: when `RR_MODE` is set or a Swoole coroutine is active, `ProdQueryRepositoryLogModule` provides `NullSemanticLogger`, so bind a custom `SemanticLoggerInterface` in those environments).
 - A compiled application needs `ray/compiler` 1.17 or later; the package conflicts with earlier versions.
 - Requires `bear/resource` 1.36 or later: a donut hole's links are carried in its `toUri()` fragment.
 - `ServerContextInterface` extends BEAR.Sunday's `ServerContextInterface`. Requires `bear/sunday` 1.10 or later.
@@ -55,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `StorageMemcachedModule`: use `StorageMemcachedEnvModule` so server addresses are read from the environment at runtime instead of being bound with `toInstance()`.
 - `ResourceStorageInterface::hasEtag()`: call `validatedEntry()`. A storage of your own still has to implement it.
 - `#[EtagPool]`: nothing reads the qualifier. Remove a binding of your own.
+- `MatchQueryInterface`: internal query matching is not a public extension point; moved to `src-deprecated/` with its FQCN and DI binding retained for 1.x BC.
 
 ### Removed
 - The deprecated `HttpCacheInject`, `StorageMemcachedEtagModule`, the qualifiers `#[CacheEngine]`, `#[Memcache]` and `#[Redis]`, and the exceptions `RedisConnectionException` and `ResourceStorageUnserializeException`. Use constructor injection and `StorageMemcachedModule`.
