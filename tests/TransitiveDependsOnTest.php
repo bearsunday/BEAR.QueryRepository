@@ -12,6 +12,7 @@ use BEAR\Resource\AssistedWebContextParam;
 use BEAR\Resource\Method;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\Uri;
+use Error;
 use FakeVendor\HelloWorld\Resource\App\Transitive\BodyParent;
 use FakeVendor\HelloWorld\Resource\App\Transitive\C;
 use FakeVendor\HelloWorld\Resource\App\Transitive\DonutChild;
@@ -616,6 +617,13 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertSame(200, $ro->code);
         $this->assertFalse($this->isStored($uri));
         $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
+    }
+
+    public function testAnErrorFromTheConstructorOfADependencyPropagates(): void
+    {
+        $this->expectException(Error::class);
+        $this->expectExceptionMessage('broken-mid');
+        $this->resource->get('app://self/transitive/broken-top');
     }
 
     /** error-mid names c from a body its 404 does not hold */
