@@ -627,6 +627,24 @@ class TransitiveDependsOnTest extends TestCase
     }
 
     /** @return array<string, array{string}> */
+    public static function lackingProvider(): array
+    {
+        return [
+            'an exploded query' => ['app://self/transitive/lacking-list-top'],
+            'a reserved expansion' => ['app://self/transitive/lacking-path-top'],
+        ];
+    }
+
+    #[DataProvider('lackingProvider')]
+    public function testAResourceThatDependsOnAUriLackingARequiredParameterIsNotStored(string $uri): void
+    {
+        $ro = $this->resource->get($uri);
+        $this->assertSame(200, $ro->code);
+        $this->assertFalse($this->isStored($uri));
+        $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
+    }
+
+    /** @return array<string, array{string}> */
     public static function brokenProvider(): array
     {
         return [

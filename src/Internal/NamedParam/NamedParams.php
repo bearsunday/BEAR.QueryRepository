@@ -96,11 +96,6 @@ final readonly class NamedParams
         $this->keys = $keys;
     }
 
-    public static function of(ReflectionMethod $method): self
-    {
-        return new self($method);
-    }
-
     public static function onGet(ResourceObject $ro): self
     {
         return new self(new ReflectionMethod($ro, 'onGet'));

@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `#[PurgeAll]` on a write method invalidates the application key of `AppSurrogateKeyModule` after a response below 400 on the server, and is recorded in the `command` log scope. The CDN purge needs a bound `PurgerInterface`, such as the one from `FastlyModule`; the default `NullPurger` skips it. Without `AppSurrogateKeyModule` the write throws `AppSurrogateKeyNotBound` before it runs.
 
 ### Changed
-- **Behaviour change**: a `#[DependsOn]` template that lacks a required `onGet()` parameter of the resource it names throws `TemplateLacksRequiredParameter` when the declaration is first read. Add the parameter to the template.
+- **Behaviour change**: a `#[DependsOn]` template that lacks a required `onGet()` parameter of the resource it names throws `TemplateLacksRequiredParameter` when the declaration is first read; a `#[Purge]` or `#[Refresh]` template also throws it when it lacks a class parameter without a default or a required `#[Input]` field. Add the parameter to the template.
 
 ### Fixed
 - A write to a stored resource whose `onGet()` takes an `#[Input]` object reads the GET query from that object's `#[Input]` fields, so the write replaces the stored entry; it threw `UnmatchedQuery`.

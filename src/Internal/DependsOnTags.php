@@ -251,6 +251,11 @@ final class DependsOnTags
             return [...$donut->getStorageTags(), ...$this->tags(($this->embeddedUris)($ro, $donut->holes()) ?? throw new DependencyNotRead((string) $ro->uri), $visited)];
         }
 
+        // RequiredParameterCheck leaves out a template whose keys come with each request
+        if (NamedParams::onGet($ro)->lacking($ro->uri->query) !== []) {
+            throw new DependencyNotRead((string) $ro->uri);
+        }
+
         $ran = $this->ran[$id] ??= $this->run($id, (string) $ro->uri);
         if ($ran->code >= Code::ERROR) {
             throw new DependencyNotRead((string) $ro->uri);

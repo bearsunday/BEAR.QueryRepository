@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Internal;
 
-use BEAR\QueryRepository\Internal\NamedParam\NamedParams;
+use BEAR\QueryRepository\Internal\NamedParam\QueryKey;
 use BEAR\RepositoryModule\Annotation\Purge;
 use BEAR\RepositoryModule\Annotation\Refresh;
 use BEAR\Resource\AbstractUri;
@@ -91,18 +91,13 @@ final readonly class RefreshAnnotatedCommand
     private function passedArguments(MethodInvocation $invocation): array
     {
         $arguments = $invocation->getArguments();
-        $method = $invocation->getMethod();
         $query = [];
-        foreach ($method->getParameters() as $parameter) {
+        foreach ($invocation->getMethod()->getParameters() as $parameter) {
             $position = $parameter->getPosition();
             if (isset($arguments[$position])) {
-                $query += [$parameter->name => $arguments[$position]];
-            }
-        }
-
-        foreach (NamedParams::of($method)->keys as $key) {
-            if (isset($query[$key->name])) {
-                $query += [$key->snakeName => $query[$key->name]];
+                $key = QueryKey::requiredParam($parameter);
+                $query += [$key->name => $arguments[$position]];
+                $query += [$key->snakeName => $arguments[$position]];
             }
         }
 
