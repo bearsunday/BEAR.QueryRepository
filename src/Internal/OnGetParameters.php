@@ -73,12 +73,24 @@ final readonly class OnGetParameters
     /**
      * @param array<array-key, mixed> $query
      *
-     * @return bool whether the query lacks a parameter without a default that the URI gives only through it, so a request with it throws or reads the web context
+     * @return bool whether the query lacks a parameter without a default that BEAR.Resource reads from it, so a request with it throws
      */
     public function lacksRequired(array $query): bool
     {
         foreach ($this->required() as $parameter) {
             if ($parameter->isFromQuery() && $parameter->presentKey($query) === null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return bool whether a parameter takes its value from the request, such as a cookie */
+    public function readsWebContext(): bool
+    {
+        foreach ($this->parameters as $parameter) {
+            if ($parameter->readsWebContext()) {
                 return true;
             }
         }

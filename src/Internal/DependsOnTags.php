@@ -156,7 +156,8 @@ final class DependsOnTags
 
     /**
      * What a resource being stored gives from the response it returned; otherwise the keys of the URI's stored entry, or without one,
-     * what its #[DependsOn], #[ResourceParam] and #[Embed] name from its query.
+     * what its #[DependsOn], #[ResourceParam] and #[Embed] name from its query. What a resource whose onGet() reads the web context names
+     * depends on each request, so it cannot be read.
      *
      * @param array<string, true> $visited
      *
@@ -173,6 +174,10 @@ final class DependsOnTags
             $ro = $this->resource->newInstance($uri);
         } catch (ResourceNotFoundException | SchemeException) {
             return [];
+        }
+
+        if (method_exists($ro, 'onGet') && OnGetParameters::of($ro)->readsWebContext()) {
+            throw new DependencyNotRead((string) $ro->uri);
         }
 
         // A new instance holds the initial value of its body, which onGet() has not returned

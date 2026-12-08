@@ -6,6 +6,8 @@ namespace BEAR\QueryRepository\Internal;
 
 use Closure;
 use Ray\InputQuery\Attribute\Input;
+use Ray\WebContextParam\Annotation\AbstractWebContextParam;
+use ReflectionAttribute;
 use ReflectionParameter;
 
 use function array_key_exists;
@@ -42,10 +44,15 @@ final readonly class QueryParameter
         return $this->parameter->getDefaultValue();
     }
 
-    /** Whether the URI gives it a value only under its name in the query, as it does a web context parameter, whose context the URI does not hold */
+    public function readsWebContext(): bool
+    {
+        return $this->parameter->getAttributes(AbstractWebContextParam::class, ReflectionAttribute::IS_INSTANCEOF) !== [];
+    }
+
+    /** Whether BEAR.Resource passes it the query value under its name */
     public function isFromQuery(): bool
     {
-        return ! $this->isBound && $this->parameter->getAttributes(Input::class) === [];
+        return ! $this->isBound && ! $this->readsWebContext() && $this->parameter->getAttributes(Input::class) === [];
     }
 
     /** @param array<array-key, mixed> $query */

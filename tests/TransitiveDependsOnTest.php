@@ -566,22 +566,25 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
     }
 
-    /** @return iterable<string, array{array<string, string>}> */
+    /** @return iterable<string, array{string, array<string, string>}> */
     public static function cookieProvider(): iterable
     {
-        yield 'with the cookie' => [['tok' => 't']];
-        yield 'without it' => [[]];
+        yield 'a URI without the cookie name, with the cookie' => ['app://self/transitive/cookie-top?id=1', ['tok' => 't']];
+        yield 'a URI without the cookie name, without it' => ['app://self/transitive/cookie-top?id=1', []];
+        yield 'the cookie name in the query, with the cookie' => ['app://self/transitive/cookie-query-top', ['tok' => 't']];
+        yield 'the cookie name in the query, without it' => ['app://self/transitive/cookie-query-top', []];
+        yield 'a default, with the cookie' => ['app://self/transitive/default-cookie-top', ['tok' => 't']];
+        yield 'a default, without it' => ['app://self/transitive/default-cookie-top', []];
     }
 
     /**
-     * What cookie-mid names depends on the cookie of each request, which its URI does not hold
+     * What a resource reading a cookie names depends on the cookie of each request, whatever its URI or default holds
      *
      * @param array<string, string> $cookie
      */
     #[DataProvider('cookieProvider')]
-    public function testAResourceThatDependsOnAResourceReadingACookieIsNotStored(array $cookie): void
+    public function testAResourceThatDependsOnAResourceReadingACookieIsNotStored(string $uri, array $cookie): void
     {
-        $uri = 'app://self/transitive/cookie-top?id=1';
         AssistedWebContextParam::setSuperGlobalsOnlyForTestingPurpose(['_COOKIE' => $cookie]);
         try {
             $ro = $this->resource->get($uri);
