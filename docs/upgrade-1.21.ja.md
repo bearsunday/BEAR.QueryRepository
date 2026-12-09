@@ -167,6 +167,7 @@ class BaseInfo extends ResourceObject
 6. **ドーナツと JSON/HAL ページ**：テンプレート描画中の `CacheDependencyInterface::depends()` はドーナツテンプレートにタグ付けされなくなりました（依存は `body` トップレベルに埋め込んでください）。JSON/HAL 配下の `#[CacheableResponse]` / `#[DonutCache]` は `body` をシリアライズ保存するため、シリアライズ不能オブジェクトを含めないでください。
 7. **セマンティックログスキーマ**：`command` から `source` が削除（`method` と `annotations` のみ）、`save_etag` と `invalidate.etagPool` が削除されました。
 8. **`#[DependsOn]` の連鎖と `no-store`**：エントリは、依存先がさらに依存するもののタグも持ち（`#[ResourceParam]` で読んだリソースを含む）、そのどれへの書き込みでも無効化されます。それを読めないとき、たとえば依存先の `onGet()` が `#[CookieParam]` のような Web コンテキストの引数を取るときは、レスポンスに `Cache-Control: no-store` が付き、保存されません。キャッシュされるはずのページの `Cache-Control` を確かめてください。
+9. **URI テンプレートの必須パラメータ**：`#[DependsOn]` / `#[Purge]` / `#[Refresh]` のテンプレートに、指定するリソースの必須 `onGet()` 引数が欠けていると、宣言を最初に読んだときに `TemplateLacksRequiredParameter` が投げられます。`#[DependsOn]` では宣言したリソースの GET で、`#[Purge]` / `#[Refresh]` では書き込みの実行前です。既定値のないクラス型の引数と、`#[Input]` オブジェクトの必須フィールドも必須に含まれます。欠けている引数をテンプレートに足してください。
 
 ---
 
