@@ -26,6 +26,7 @@ use FakeVendor\HelloWorld\Resource\App\Transitive\SelfEmbed;
 use FakeVendor\HelloWorld\Resource\App\Transitive\ThrowMid;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Ray\Di\Exception\Unbound;
 use Ray\Di\Injector;
 use RuntimeException;
 
@@ -624,6 +625,12 @@ class TransitiveDependsOnTest extends TestCase
         $this->assertSame(200, $ro->code);
         $this->assertFalse($this->isStored($uri));
         $this->assertSame('no-store', $ro->headers[Header::CACHE_CONTROL] ?? null);
+    }
+
+    public function testAnUnboundDependencyOfADependencyPropagates(): void
+    {
+        $this->expectException(Unbound::class);
+        $this->resource->get('app://self/transitive/unbound-top');
     }
 
     /** @return array<string, array{string}> */

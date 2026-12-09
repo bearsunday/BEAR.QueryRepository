@@ -20,6 +20,7 @@ use BEAR\Resource\Uri;
 use Closure;
 use Error;
 use Ray\Aop\WeavedInterface;
+use Ray\Di\Exception\ExceptionInterface as DiException;
 use ReflectionClass;
 use Throwable;
 
@@ -164,7 +165,8 @@ final class DependsOnTags
     /**
      * What a resource being stored gives from the response it returned; otherwise the keys of the URI's stored entry, or without one,
      * what its #[DependsOn], #[ResourceParam] and #[Embed] name from its query. What a resource whose onGet() reads the web context names
-     * depends on each request, so it cannot be read, nor can the declarations of a resource whose constructor throws.
+     * depends on each request, so it cannot be read, nor can the declarations of a resource whose constructor throws. A Ray.Di exception,
+     * which a binding causes, propagates as an Error does.
      *
      * @param array<string, true> $visited
      *
@@ -184,6 +186,10 @@ final class DependsOnTags
         } catch (Error $e) {
             throw $e;
         } catch (Throwable $e) {
+            if ($e instanceof DiException) {
+                throw $e;
+            }
+
             throw new DependencyNotRead($uri, 0, $e);
         }
 
@@ -348,7 +354,11 @@ final class DependsOnTags
             ($this->requiredParameterCheck)($method, $dependsOn);
         } catch (TemplateLacksRequiredParameter | Error $e) {
             throw $e;
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            if ($e instanceof DiException) {
+                throw $e;
+            }
+
             return;
         }
     }
