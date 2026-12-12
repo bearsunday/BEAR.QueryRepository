@@ -65,7 +65,7 @@ final readonly class DependsOnExpansion
         $given = array_diff_key($this->arguments, $carried);
         $fallback = $this->expandable($variables, $exploded, $outside) + $this->expandable($variables, $exploded, $given);
         if ($rows === []) {
-            $named = $dependsOn->key === null && $this->missing($variables, $fallback, $outside + $given) === null;
+            $named = $dependsOn->key === null && $this->missing($variables, $fallback, [], $outside, $given) === null;
 
             return $named ? $this->uriTemplates->uris($template, $fallback) : [];
         }
@@ -77,14 +77,16 @@ final readonly class DependsOnExpansion
         $expanded = false;
         foreach ($rows as $i => $row) {
             $values = $fromRows[$i] + $fallback;
-            $reason = $this->missing($variables, $values, $row + $outside + $given);
+            $reason = $this->missing($variables, $values, $row, $outside, $given);
             if ($reason !== null) {
                 $missing = $reason;
                 continue;
             }
 
             $expanded = true;
-            $uris = [...$uris, ...$this->uriTemplates->uris($template, $values)];
+            foreach ($this->uriTemplates->uris($template, $values) as $uri) {
+                $uris[] = $uri;
+            }
         }
 
         if (! $expanded) {
@@ -166,19 +168,23 @@ final readonly class DependsOnExpansion
     /**
      * @param list<string>            $variables
      * @param array<array-key, mixed> $values    the values that can expand
-     * @param array<array-key, mixed> $read      the values as read
+     * @param array<array-key, mixed> $row
+     * @param array<array-key, mixed> $outside
+     * @param array<string, mixed>    $given
      *
      * @return string|null why a variable has no value; null when each has one
      */
-    private function missing(array $variables, array $values, array $read): string|null
+    private function missing(array $variables, array $values, array $row, array $outside, array $given): string|null
     {
         foreach ($variables as $variable) {
             if (array_key_exists($variable, $values)) {
                 continue;
             }
 
-            if (array_key_exists($variable, $read)) {
-                return sprintf("'%s' is %s", $variable, get_debug_type($read[$variable]));
+            foreach ([$row, $outside, $given] as $source) {
+                if (array_key_exists($variable, $source)) {
+                    return sprintf("'%s' is %s", $variable, get_debug_type($source[$variable]));
+                }
             }
 
             if (! in_array($variable, $this->parameters, true)) {
