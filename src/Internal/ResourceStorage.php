@@ -232,9 +232,10 @@ final class ResourceStorage implements ResourceStorageInterface
     private function saveResourceState(ResourceObject $ro, mixed $body, string|null $view, int|null $ttl, string $contextClass, array|null $tags = null): bool
     {
         $ttl = $this->nonNegative($ttl);
-        $this->locateEtag($ro);
+        $locator = $this->identityFactory->locator($ro->uri);
+        $this->locateEtag($ro, $locator);
         $resourceState = ResourceState::create($ro, $body, $view);
-        $key = $this->getUriKey($ro->uri, self::KEY_RO);
+        $key = $this->identityFactory->storageKey($locator, self::KEY_RO);
         // An ETag is content-versioned; as a tag it would leave Sets nothing invalidates.
         $tags = $this->cacheTags->ofEntry($this->cacheTags->tags($ro, $tags === null ? null : new TagSet($tags)))->toArray();
         $saved = $this->saveToPool($key, $resourceState, $tags, $ttl);
@@ -244,7 +245,7 @@ final class ResourceStorage implements ResourceStorageInterface
     }
 
     /** Prefix the validator with the K of the entry that will hold it. */
-    private function locateEtag(ResourceObject $ro): void
+    private function locateEtag(ResourceObject $ro, string $locator): void
     {
         if (! isset($ro->headers[Header::ETAG])) {
             return;
@@ -253,8 +254,8 @@ final class ResourceStorage implements ResourceStorageInterface
         $etag = $ro->headers[Header::ETAG];
         $weak = str_starts_with($etag, 'W/') ? 'W/' : '';
         $opaque = trim(substr($etag, strlen($weak)), '"');
-        $locator = $this->identityFactory->locator($ro->uri) . '.';
-        $located = str_starts_with($opaque, $locator) ? $opaque : $locator . $opaque;
+        $prefix = $locator . '.';
+        $located = str_starts_with($opaque, $prefix) ? $opaque : $prefix . $opaque;
         $ro->headers[Header::ETAG] = $weak . '"' . $located . '"';
     }
 

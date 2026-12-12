@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Internal;
 
-use BEAR\QueryRepository\Exception\ExpireAtKeyNotExists;
 use BEAR\QueryRepository\Expiry;
 use BEAR\QueryRepository\Header;
 use BEAR\QueryRepository\Log\Context\CachePolicyContext;
@@ -26,11 +25,7 @@ use Throwable;
 
 use function array_diff_assoc;
 use function array_replace;
-use function is_array;
-use function max;
 use function serialize;
-use function sprintf;
-use function strtotime;
 use function time;
 
 /** @internal */
@@ -66,15 +61,15 @@ final readonly class QueryRepository implements QueryRepositoryInterface
 
         $cacheable = $this->getCacheableAnnotation($ro);
         $httpCache = $this->declaredCacheControl->httpCache($ro);
-        $storesView = $cacheable instanceof Cacheable && $cacheable->type === 'view';
+        $storesView = $cacheable?->type === 'view';
         if ($storesView) {
             // The view is the entry, so a failed rendering fails the write
             $ro->toString();
         }
 
-        $policy = $cacheable instanceof Cacheable ? $this->cachePolicy($ro, $cacheable) : null;
-        $ttl = $policy->resolvedTtl ?? 0;
-        $storability = $this->storability($ro, $policy);
+        $lifetime = $this->lifetime($ro, $cacheable);
+        $ttl = $lifetime->ttl ?? 0;
+        $storability = $this->storability($ro, $lifetime);
         if ($storability === Storability::Shared) {
             // Serialize first: a refusal must surface before the cleanup purges the entry and its dependents
             serialize(($this->evaluateBody)($ro->body));
@@ -82,7 +77,7 @@ final readonly class QueryRepository implements QueryRepositoryInterface
 
         $ofRendering = $storesView || $storability !== Storability::Shared ? [] : $this->renderValue($ro, $httpCache);
         try {
-            $this->headerSetter->entry($ro, $storability, $this->clientCacheControl($policy), $httpCache);
+            $this->headerSetter->entry($ro, $storability, $this->clientCacheControl($lifetime), $httpCache);
             if (! $this->replacedEntry->entry($ro, $storability)) {
                 return false;
             }
@@ -94,14 +89,14 @@ final readonly class QueryRepository implements QueryRepositoryInterface
         }
     }
 
-    private function storability(ResourceObject $ro, CachePolicyContext|null $policy): Storability
+    private function storability(ResourceObject $ro, CacheLifetime|null $lifetime): Storability
     {
         $storability = $this->declaredCacheControl->storability($ro);
-        if ($policy === null || $storability !== Storability::Shared) {
-            return $storability;
+        if ($storability === Storability::Shared && $lifetime?->isExpired() === true) {
+            return Storability::Expired;
         }
 
-        return $policy->expiryAt !== null && $policy->resolvedTtl === 0 ? Storability::Expired : Storability::Shared;
+        return $storability;
     }
 
     /**
@@ -131,22 +126,31 @@ final readonly class QueryRepository implements QueryRepositoryInterface
         return $ofRendering;
     }
 
-    private function clientCacheControl(CachePolicyContext|null $policy): string|null
+    private function clientCacheControl(CacheLifetime|null $lifetime): string|null
     {
-        return $policy?->expiry === 'never' ? 'max-age=0' : $this->headerSetter->maxAge($policy->resolvedTtl ?? 0);
+        if ($lifetime === null) {
+            return null;
+        }
+
+        return $lifetime->requiresRevalidation() ? 'max-age=0' : $this->headerSetter->maxAge($lifetime->ttl);
     }
 
-    private function cachePolicy(ResourceObject $ro, Cacheable $cacheable): CachePolicyContext
+    private function lifetime(ResourceObject $ro, Cacheable|null $cacheable): CacheLifetime|null
     {
-        [$expiry, $expirySecond, $expiryAt, $seconds] = match (true) {
-            $cacheable->expiryAt !== '' => [null, null, $cacheable->expiryAt, $this->getExpiryAtSec($ro, $cacheable)],
-            $cacheable->expirySecond !== 0 => [null, $cacheable->expirySecond, null, $cacheable->expirySecond],
-            default => [$cacheable->expiry, null, null, $this->expiry->getTime($cacheable->expiry)],
-        };
-        $policy = new CachePolicyContext((string) $ro->uri, $expiry, $expirySecond, $expiryAt, max(0, $seconds));
-        $this->log->event($policy);
+        if ($cacheable === null) {
+            return null;
+        }
 
-        return $policy;
+        $lifetime = CacheLifetime::from($ro, $cacheable, $this->expiry);
+        $this->log->event(new CachePolicyContext(
+            (string) $ro->uri,
+            $lifetime->expiry,
+            $lifetime->expirySecond,
+            $lifetime->expiryAt,
+            $lifetime->ttl,
+        ));
+
+        return $lifetime;
     }
 
     /** {@inheritDoc} */
@@ -183,19 +187,5 @@ final readonly class QueryRepository implements QueryRepositoryInterface
         $attributes = (new ReflectionClass($ro))->getAttributes(Cacheable::class);
 
         return isset($attributes[0]) ? $attributes[0]->newInstance() : null;
-    }
-
-    private function getExpiryAtSec(ResourceObject $ro, Cacheable $cacheable): int
-    {
-        if (! is_array($ro->body) || ! isset($ro->body[$cacheable->expiryAt])) {
-            $msg = sprintf('%s::%s', $ro::class, $cacheable->expiryAt);
-
-            throw new ExpireAtKeyNotExists($msg);
-        }
-
-        /** @var string $expiryAt */
-        $expiryAt = $ro->body[$cacheable->expiryAt];
-
-        return (int) strtotime($expiryAt) - time();
     }
 }
