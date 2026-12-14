@@ -8,9 +8,9 @@ use BEAR\QueryRepository\Log\Context\CacheHitContext;
 use BEAR\QueryRepository\Log\Context\GetContext;
 use BEAR\QueryRepository\Log\LogFlush;
 use BEAR\QueryRepository\Log\LogWriterInterface;
-use BEAR\QueryRepository\Log\TopLevelLogger;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use FilesystemIterator;
+use Koriym\SemanticLogger\SemanticLogger;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -125,7 +125,7 @@ final class LogReceiversTest extends TestCase
     {
         $logger = (new Injector($logModule, __DIR__ . '/tmp'))->getInstance(SemanticLoggerInterface::class, CacheLog::class);
 
-        $this->assertInstanceOf(TopLevelLogger::class, $logger);
+        $this->assertInstanceOf(SemanticLogger::class, $logger);
     }
 
     #[DataProvider('logModulesAlone')]
@@ -136,7 +136,7 @@ final class LogReceiversTest extends TestCase
         (new Compiler())->compile($logModule, $scriptDir);
         $logger = (new CompiledInjector($scriptDir))->getInstance(SemanticLoggerInterface::class, CacheLog::class);
 
-        $this->assertInstanceOf(TopLevelLogger::class, $logger);
+        $this->assertInstanceOf(SemanticLogger::class, $logger);
     }
 
     /** @return array<string, array{AbstractModule, list<class-string>}> */
@@ -222,9 +222,9 @@ final class LogReceiversTest extends TestCase
         return $deprecations;
     }
 
-    private function session(): TopLevelLogger
+    private function session(): SemanticLogger
     {
-        $logger = new TopLevelLogger();
+        $logger = new SemanticLogger();
         $logger->close(new CacheHitContext('view'), $logger->open(new GetContext('page://self/receivers')));
 
         return $logger;

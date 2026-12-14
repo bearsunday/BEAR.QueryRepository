@@ -18,9 +18,8 @@ use RuntimeException;
 
 use function dirname;
 use function file_put_contents;
+use function implode;
 use function json_encode;
-use function ob_get_clean;
-use function ob_start;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
@@ -361,19 +360,14 @@ class SemanticLogSchemaTest extends TestCase
         $file = (string) tempnam(sys_get_temp_dir(), 'slog');
         file_put_contents($file, (string) json_encode($tree, JSON_UNESCAPED_SLASHES));
 
-        $exception = null;
-        ob_start();
         try {
-            (new SemanticLogValidator())->validate($file, dirname(__DIR__) . '/docs/schemas/context');
-        } catch (RuntimeException $e) {
-            $exception = $e;
+            $result = (new SemanticLogValidator())->validate($file, dirname(__DIR__) . '/docs/schemas/context');
         } finally {
-            $output = (string) ob_get_clean();
             unlink($file);
         }
 
-        $this->assertInstanceOf(RuntimeException::class, $exception, 'a schema-violating context must be rejected');
+        $this->assertFalse($result->isValid(), 'a schema-violating context must be rejected');
         // The schema layer names the failing type; the structural guard never does.
-        $this->assertStringContainsString('(cache_hit)', $output, 'the rejection must come from schema validation');
+        $this->assertStringContainsString('(cache_hit)', implode("\n", $result->violations), 'the rejection must come from schema validation');
     }
 }

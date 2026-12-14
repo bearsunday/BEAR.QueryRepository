@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\QueryRepository\Log;
 
 use Koriym\SemanticLogger\NullSemanticLogger;
+use Koriym\SemanticLogger\SemanticLogger;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use Ray\Di\ProviderInterface;
@@ -23,7 +24,7 @@ use function register_shutdown_function;
 final class CacheLoggerProvider implements ProviderInterface
 {
     /** A string, so static analysis needs no ext-swoole */
-    private const SWOOLE_COROUTINE = 'Swoole\Coroutine';
+    private const string SWOOLE_COROUTINE = 'Swoole\Coroutine';
 
     public function __construct(
         private LogFlush $flush,
@@ -42,7 +43,7 @@ final class CacheLoggerProvider implements ProviderInterface
             return new NullSemanticLogger();
         }
 
-        $logger = new TopLevelLogger();
+        $logger = new SemanticLogger();
         $flush = $this->flush;
         register_shutdown_function(static fn () => $flush->flush($logger));
 

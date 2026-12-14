@@ -11,8 +11,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class GetContext extends AbstractContext
 {
-    public const TYPE = 'get';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/get.json';
+    public const string TYPE = 'get';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/get.json';
 
     public function __construct(
         public readonly string $uri,

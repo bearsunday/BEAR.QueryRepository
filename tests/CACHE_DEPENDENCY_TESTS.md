@@ -169,7 +169,7 @@ Typed `AbstractContext` subclasses live in `src/Log/Context/` and each carries a
 | `put_skipped` (`uri`/`reason`[/`code`]) | event | `CacheInterceptor`, `AbstractDonutCacheInterceptor`, `DonutRepository` | A miss was not followed by a put (`reason`: `etag-present` / `error-code` with the actual response `code` / `not-cacheable` for a donut page served from its template / `unstorable` / `expired`) |
 | `cache_error` (`uri`/`operation`/`error`/`exceptionClass`) | event | `CacheInterceptor`, `AbstractDonutCacheInterceptor` | A failure raised on the cache read/write path — the pool itself (e.g. cache server down) or any work the store performs (rendering a view, purging a CDN); `operation` is the failing side (`read` / `write`) and `exceptionClass` the throwable, so a pool outage is distinguishable from a rendering bug; a `cache_miss` after a read-side outage is a degraded cache, not a cold one |
 | `put_donut` / `refresh_donut` | event | `DonutRepository` | Donut store / re-render from a template hit |
-| `manual_store` / `manual_purge` / `manual_invalidate` (+ `*_result` closes) | open | `QueryRepository::put()`/`purge()`, `DonutRepository::putStatic()`/`putDonut()`, `ResourceStorage::invalidateTags()` | Scope rooting a top-level (non-AOP) call, so an application-initiated store, bust or invalidation reads differently from a framework-driven one; the close carries the outcome. Granted by `Log\TopLevelAwareInterface` — a donut write's own pre-write cleanup invalidation is no longer top-level inside the scope, so it nests as an `invalidate` event instead of rooting its own `manual_invalidate`. In a `manual_invalidate` scope the `invalidate` detail stays a nested event (tag correlation finds manual invalidations too); the close is the one-word verdict |
+| `manual_store` / `manual_purge` / `manual_invalidate` (+ `*_result` closes) | open | `QueryRepository::put()`/`purge()`, `DonutRepository::putStatic()`/`putDonut()`, `ResourceStorage::invalidateTags()` | Scope rooting a top-level (non-AOP) call, so an application-initiated store, bust or invalidation reads differently from a framework-driven one; the close carries the outcome. Granted by `Koriym\SemanticLogger\TopLevelAwareInterface` — a donut write's own pre-write cleanup invalidation is no longer top-level inside the scope, so it nests as an `invalidate` event instead of rooting its own `manual_invalidate`. In a `manual_invalidate` scope the `invalidate` detail stays a nested event (tag correlation finds manual invalidations too); the close is the one-word verdict |
 | `semantic_logger_error` (`code` + details) | event | Core SemanticLogger (koriym/semantic-logger ≥ 0.9, `log` format) | Logging-protocol misuse recorded in-band at the exact failure point — `close_id_mismatch` / `close_without_open` / `unclosed_at_flush` / `context_serialization_failed`; the tree is preserved (a core diagnostic type, not this package's vocabulary) |
 
 (SemanticLogger derives entry ids as `{type}_{n}` and constrains them to
@@ -235,9 +235,9 @@ validating every context against its `SCHEMA_URL`. It runs in the `tearDown()` o
 the major cache tests, so any divergence between an emitted context and its schema
 fails the suite immediately.
 
-Since koriym/semantic-logger 0.9 the logger never throws — protocol misuse becomes
-an in-band `semantic_logger_error` diagnostic — so the helper runs with
-`failOnDiagnostics: true`: a scope left unclosed or closed out of order fails the
+The logger never throws — protocol misuse becomes an in-band
+`semantic_logger_error` diagnostic — so the helper also fails on the validator's
+`diagnostics`: a scope left unclosed or closed out of order fails the
 test instead of passing quietly. A scenario that provokes misuse on purpose calls
 `flushAndValidateWithDiagnostics()`, where the diagnostics still have to validate
 against the core schemas bundled with the logger.
@@ -267,7 +267,7 @@ pins resilience:
 | `testInvalidateTagsWithNullPurgerLogsCdnSkipped` | With the default NullPurger (no CDN) `cdn` is `skipped`; `roPool` is `invalidated`, `durationMs` is recorded |
 | `testInvalidateTagsLogsCdnPurgedWithConfiguredPurger` | A configured purger that runs without error logs `cdn` = `purged` |
 | `testInvalidateTagsFailsClosedWhenPurgerFails` | A CDN purger outage is logged as `cdn=failed` after local invalidation, then the purge exception propagates (fail-closed) |
-| `TopLevelLoggerTest::testFlushStartsANewSessionAtTheTopLevel` | A scope left open is recorded as an `unclosed_at_flush` diagnostic; flush always resets, so the next session logs normally |
+| `LogFlushTest::testAFlushLeavesTheLoggerAtTheTopLevel` | A scope left open is written as an `unclosed_at_flush` diagnostic; flush always resets, so the next session starts at the top level |
 | `GracefulLoggingTest::testCacheWorksWhenLoggingSessionIsMisused` | A LIFO-violated logging session never breaks cache reads/writes; the misuse is recorded in-band as `semantic_logger_error` diagnostics |
 
 ## ETag Invalidation Verification
@@ -297,7 +297,7 @@ All dependency tests verify both resource cache and ETag invalidation:
   or inside a Swoole coroutine); a host that needs logs binds its own `SemanticLoggerInterface`
   with `#[CacheLog]` and calls `LogFlush::flush()` at each request's end, or leaves the log
   module out. Cache behavior is unaffected either way (logging is a side-channel and the core
-  never throws) and every `flush()` resets the session (see `TopLevelLoggerTest`). Making
+  never throws) and every `flush()` resets the session (see `LogFlushTest`). Making
   the logger request/coroutine-scoped is the robust fix and is deferred to #179 — note that
   isolation and flush timing are two separate seams: the flush decides *when*, a coroutine-local
   logger would decide *which session* an event joins.

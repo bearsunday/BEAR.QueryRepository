@@ -31,14 +31,14 @@ use function in_array;
  */
 final readonly class NamedParams
 {
-    private const RESOURCE_PARAM = 'AssistedResourceParam';
-    private const WEB_CONTEXT_PARAM = 'AssistedWebContextParam';
-    private const INPUT_PARAM = 'InputParam';
-    private const INPUT_FORMS_PARAM = 'InputFormsParam';
-    private const INPUT_FORM_PARAM = 'InputFormParam';
-    private const CLASS_PARAM = 'ClassParam';
-    private const OPTIONAL_PARAM = 'OptionalParam';
-    private const REQUIRED_PARAM = 'RequiredParam';
+    private const string RESOURCE_PARAM = 'AssistedResourceParam';
+    private const string WEB_CONTEXT_PARAM = 'AssistedWebContextParam';
+    private const string INPUT_PARAM = 'InputParam';
+    private const string INPUT_FORMS_PARAM = 'InputFormsParam';
+    private const string INPUT_FORM_PARAM = 'InputFormParam';
+    private const string CLASS_PARAM = 'ClassParam';
+    private const string OPTIONAL_PARAM = 'OptionalParam';
+    private const string REQUIRED_PARAM = 'RequiredParam';
 
     /** @var array<string, string> by parameter, the short name of the BEAR.Resource class that reads it */
     public array $kinds;

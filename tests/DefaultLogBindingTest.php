@@ -55,7 +55,7 @@ class DefaultLogBindingTest extends TestCase
         $resource->get('page://self/html/blog-posting');
 
         $log = $logger->flush();
-        $this->assertSame([], $log->records, 'nothing was recorded');
+        $this->assertTrue($log->isEmpty(), 'nothing was recorded');
     }
 
     public function testTheAppsOwnSemanticLoggerBindingIsLeftAlone(): void

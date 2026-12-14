@@ -25,12 +25,12 @@ class EmbeddedChildExecutesOnceTest extends TestCase
 {
     use SemanticLogTreeTrait;
 
-    private const COUNTER_DONUT = 'page://self/html/counter-donut';
-    private const COUNTER_CACHE_CLASS_LEVEL = 'page://self/html/counter-cache';
-    private const COUNTER_CACHE_METHOD_LEVEL = 'page://self/html/counter-cache-method-level';
-    private const COUNTER = 'app://self/counter';
-    private const CHILD = 'page://self/html/comment';
-    private const BLOG_POSTING_DONUT = 'page://self/html/blog-posting-donut';
+    private const string COUNTER_DONUT = 'page://self/html/counter-donut';
+    private const string COUNTER_CACHE_CLASS_LEVEL = 'page://self/html/counter-cache';
+    private const string COUNTER_CACHE_METHOD_LEVEL = 'page://self/html/counter-cache-method-level';
+    private const string COUNTER = 'app://self/counter';
+    private const string CHILD = 'page://self/html/comment';
+    private const string BLOG_POSTING_DONUT = 'page://self/html/blog-posting-donut';
 
     private ResourceInterface $resource;
     private SemanticLoggerInterface $logger;

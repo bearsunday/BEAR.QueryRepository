@@ -57,12 +57,12 @@ use function trim;
  */
 final class ResourceStorage implements ResourceStorageInterface
 {
-    private const KEY_RO = 'ro-';
+    private const string KEY_RO = 'ro-';
 
-    private const KEY_DONUT = 'donut-';
+    private const string KEY_DONUT = 'donut-';
 
     /** Indexed by (int) no-CDN: [0] "purged", [1] "skipped" (NullPurger). */
-    private const CDN_OK_STATUS = ['purged', 'skipped'];
+    private const array CDN_OK_STATUS = ['purged', 'skipped'];
 
     /** @var ProviderInterface<TagAwareAdapterInterface> */
     private ProviderInterface $roPoolProvider;

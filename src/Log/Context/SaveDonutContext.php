@@ -11,8 +11,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class SaveDonutContext extends AbstractContext
 {
-    public const TYPE = 'save_donut';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/save_donut.json';
+    public const string TYPE = 'save_donut';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/save_donut.json';
 
     /** @param list<string> $tags */
     public function __construct(

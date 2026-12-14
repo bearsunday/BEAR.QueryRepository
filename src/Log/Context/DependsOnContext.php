@@ -11,8 +11,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class DependsOnContext extends AbstractContext
 {
-    public const TYPE = 'depends_on';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/depends_on.json';
+    public const string TYPE = 'depends_on';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/depends_on.json';
 
     /** @param list<string> $childTags */
     public function __construct(

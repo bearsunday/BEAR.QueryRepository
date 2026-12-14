@@ -31,8 +31,8 @@ class PurgeAllTest extends TestCase
 {
     use SemanticLogTreeTrait;
 
-    private const KEY = 'app-key';
-    private const STORED = ['app://self/tag-page?id=a', 'app://self/tag-page?id=b', 'app://self/tag-page?id=c', 'page://self/dep/level-one'];
+    private const string KEY = 'app-key';
+    private const array STORED = ['app://self/tag-page?id=a', 'app://self/tag-page?id=b', 'app://self/tag-page?id=c', 'page://self/dep/level-one'];
 
     private ResourceInterface $resource;
     private ResourceStorageInterface $storage;

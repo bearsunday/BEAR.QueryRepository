@@ -42,31 +42,31 @@ get uri=app://self/code
 ├── invalidate tags=[_code_] roPool=invalidated cdn=skipped durationMs=[volatile] [event]
 └── cache_miss layer=resource durationMs=[volatile]
 get uri=page://self/html/self-etag
-├── cache_miss layer=donut durationMs=[volatile] [event]
+├── cache_miss layer=donut [event]
 ├── put_skipped uri=page://self/html/self-etag reason=etag-present [event]
 └── cache_miss layer=donut-view durationMs=[volatile]
 get uri=page://self/html/blog-posting-donut
-├── cache_miss layer=donut durationMs=[volatile] [event]
+├── cache_miss layer=donut [event]
 ├── dependency_skipped parent=page://self/html/blog-posting-donut child=page://self/html/comment reason=no_body [event]
 ├── put_donut uri=page://self/html/blog-posting-donut [event]
 ├── get uri=page://self/html/comment
 │   ├── cache_policy uri=page://self/html/comment expiry=never resolvedTtl=31536000 [event]
 │   ├── save_value uri=page://self/html/comment tags=[_html_comment_, grp-_html_comment_ +1 items] requestedTtl=31536000 saved=true [event]
 │   └── cache_miss layer=resource durationMs=[volatile]
-├── cdn_headers uri=page://self/html/blog-posting-donut surrogateKeys=[_html_blog-posting-donut_ +4 items] [event]
+├── cdn_headers uri=page://self/html/blog-posting-donut headers=[Surrogate-Key] surrogateKeys=[_html_blog-posting-donut_ +4 items] [event]
 ├── save_donut uri=page://self/html/blog-posting-donut tags=[_html_blog-posting-donut_ +1 items] saved=true [event]
 └── cache_miss layer=donut-view durationMs=[volatile]
 manual_purge uri=page://self/html/comment
 ├── invalidate tags=[_html_comment_, grp-_html_comment_] roPool=invalidated cdn=skipped durationMs=[volatile] [event]
 └── manual_purge_result result=purged
 get uri=page://self/html/blog-posting-donut
-├── cache_hit layer=donut durationMs=[volatile] [event]
+├── cache_hit layer=donut [event]
 ├── refresh_donut uri=page://self/html/blog-posting-donut [event]
 ├── get uri=page://self/html/comment
 │   ├── cache_policy uri=page://self/html/comment expiry=never resolvedTtl=31536000 [event]
 │   ├── save_value uri=page://self/html/comment tags=[_html_comment_, grp-_html_comment_ +1 items] requestedTtl=31536000 saved=true [event]
 │   └── cache_miss layer=resource durationMs=[volatile]
-├── cdn_headers uri=page://self/html/blog-posting-donut surrogateKeys=[_html_blog-posting-donut_ +4 items] [event]
+├── cdn_headers uri=page://self/html/blog-posting-donut headers=[Surrogate-Key] surrogateKeys=[_html_blog-posting-donut_ +4 items] [event]
 ├── put_skipped uri=page://self/html/blog-posting-donut reason=not-cacheable [event]
 └── cache_hit layer=donut-view durationMs=[volatile]
 command method=onDelete
@@ -918,14 +918,14 @@ C3 Akamai flavor -> cdn_headers: Akamai-Cache-Control=max-age=31536000, keys in 
 
 === Cache Log Tree — C3. Akamai CDN headers ===
 get uri=page://self/html/blog-posting
-├── cache_miss layer=donut durationMs=[volatile] [event]
+├── cache_miss layer=donut [event]
 ├── dependency_skipped parent=page://self/html/blog-posting child=page://self/html/comment reason=no_body [event]
 ├── put_donut uri=page://self/html/blog-posting [event]
 ├── get uri=page://self/html/comment
 │   ├── cache_policy uri=page://self/html/comment expiry=never resolvedTtl=31536000 [event]
 │   ├── save_value uri=page://self/html/comment tags=[_html_comment_, grp-_html_comment_ +1 items] requestedTtl=31536000 saved=true [event]
 │   └── cache_miss layer=resource durationMs=[volatile]
-├── cdn_headers uri=page://self/html/blog-posting surrogateKeys=[blog-posting-page, _html_blog-posting_ +4 items] [event]
+├── cdn_headers uri=page://self/html/blog-posting headers=[Akamai-Cache-Control, Edge-Cache-Tag] surrogateKeys=[blog-posting-page, _html_blog-posting_ +4 items] [event]
 ├── save_donut_view uri=page://self/html/blog-posting tags=[_html_blog-posting_ +5 items] saved=true [event]
 ├── save_donut uri=page://self/html/blog-posting tags=[_html_blog-posting_ +2 items] saved=true [event]
 └── cache_miss layer=donut-view durationMs=[volatile]
@@ -1246,14 +1246,14 @@ E  GET donut page -> save_donut / save_donut_view saved=false
 
 === Cache Log Tree — E. donut writes refused ===
 get uri=page://self/html/blog-posting
-├── cache_miss layer=donut durationMs=[volatile] [event]
+├── cache_miss layer=donut [event]
 ├── dependency_skipped parent=page://self/html/blog-posting child=page://self/html/comment reason=no_body [event]
 ├── put_donut uri=page://self/html/blog-posting [event]
 ├── get uri=page://self/html/comment
 │   ├── cache_policy uri=page://self/html/comment expiry=never resolvedTtl=31536000 [event]
 │   ├── save_value uri=page://self/html/comment tags=[_html_comment_, grp-_html_comment_ +1 items] requestedTtl=31536000 saved=false [event]
 │   └── cache_miss layer=resource durationMs=[volatile]
-├── cdn_headers uri=page://self/html/blog-posting surrogateKeys=[blog-posting-page, _html_blog-posting_ +4 items] [event]
+├── cdn_headers uri=page://self/html/blog-posting headers=[CDN-Cache-Control, Surrogate-Key] surrogateKeys=[blog-posting-page, _html_blog-posting_ +4 items] [event]
 ├── save_donut_view uri=page://self/html/blog-posting tags=[_html_blog-posting_ +5 items] saved=false [event]
 ├── save_donut uri=page://self/html/blog-posting tags=[_html_blog-posting_ +2 items] saved=false [event]
 └── cache_miss layer=donut-view durationMs=[volatile]
@@ -1463,14 +1463,14 @@ G1 DELETE a whole-page donut resource -> command
 
 === Cache Log Tree — G1. donut command ===
 get uri=page://self/html/blog-posting?id=0
-├── cache_miss layer=donut durationMs=[volatile] [event]
+├── cache_miss layer=donut [event]
 ├── dependency_skipped parent=page://self/html/blog-posting?id=0 child=page://self/html/comment reason=no_body [event]
 ├── put_donut uri=page://self/html/blog-posting?id=0 [event]
 ├── get uri=page://self/html/comment
 │   ├── cache_policy uri=page://self/html/comment expiry=never resolvedTtl=31536000 [event]
 │   ├── save_value uri=page://self/html/comment tags=[_html_comment_, grp-_html_comment_ +1 items] requestedTtl=31536000 saved=true [event]
 │   └── cache_miss layer=resource durationMs=[volatile]
-├── cdn_headers uri=page://self/html/blog-posting?id=0 surrogateKeys=[blog-posting-page +5 items] [event]
+├── cdn_headers uri=page://self/html/blog-posting?id=0 headers=[CDN-Cache-Control, Surrogate-Key] surrogateKeys=[blog-posting-page +5 items] [event]
 ├── save_donut_view uri=page://self/html/blog-posting?id=0 tags=[_html_blog-posting_id=0 +5 items] saved=true [event]
 ├── save_donut uri=page://self/html/blog-posting?id=0 tags=[_html_blog-posting_id=0 +2 items] saved=true [event]
 └── cache_miss layer=donut-view durationMs=[volatile]
@@ -1478,12 +1478,12 @@ command method=onDelete
 ├── purge uri=page://self/html/blog-posting [event]
 ├── invalidate tags=[_html_blog-posting_ +1 items] roPool=invalidated cdn=skipped durationMs=[volatile] [event]
 ├── get uri=page://self/html/blog-posting?id=0
-│   ├── cache_miss layer=donut durationMs=[volatile] [event]
+│   ├── cache_miss layer=donut [event]
 │   ├── dependency_skipped parent=page://self/html/blog-posting?id=0 child=page://self/html/comment reason=no_body [event]
 │   ├── put_donut uri=page://self/html/blog-posting?id=0 [event]
 │   ├── get uri=page://self/html/comment
 │   │   └── cache_hit layer=resource durationMs=[volatile]
-│   ├── cdn_headers uri=page://self/html/blog-posting?id=0 surrogateKeys=[blog-posting-page +5 items] [event]
+│   ├── cdn_headers uri=page://self/html/blog-posting?id=0 headers=[CDN-Cache-Control, Surrogate-Key] surrogateKeys=[blog-posting-page +5 items] [event]
 │   ├── save_donut_view uri=page://self/html/blog-posting?id=0 tags=[_html_blog-posting_id=0 +5 items] saved=true [event]
 │   ├── save_donut uri=page://self/html/blog-posting?id=0 tags=[_html_blog-posting_id=0 +2 items] saved=true [event]
 │   └── cache_miss layer=donut-view durationMs=[volatile]
@@ -2092,7 +2092,7 @@ I  direct putStatic(ttl: 60, sMaxAge: 30) -> put_donut{requestedTtl: 60, sMaxAge
 manual_store uri=page://self/html/blog-posting?id=0
 ├── depends_on parent=page://self/html/blog-posting?id=0 child=page://self/html/comment childTags=[_html_comment_, grp-_html_comment_ +1 items] [event]
 ├── put_donut uri=page://self/html/blog-posting?id=0 requestedTtl=60 sMaxAge=30 [event]
-├── cdn_headers uri=page://self/html/blog-posting?id=0 surrogateKeys=[blog-posting-page +5 items] [event]
+├── cdn_headers uri=page://self/html/blog-posting?id=0 headers=[CDN-Cache-Control, Surrogate-Key] surrogateKeys=[blog-posting-page +5 items] [event]
 ├── pre_write_cleanup uri=page://self/html/blog-posting?id=0 [event]
 ├── invalidate tags=[_html_blog-posting_id=0] roPool=invalidated cdn=skipped durationMs=[volatile] [event]
 ├── save_donut_view uri=page://self/html/blog-posting?id=0 tags=[_html_blog-posting_id=0 +5 items] requestedTtl=30 saved=true [event]
@@ -2417,7 +2417,7 @@ get uri=app://self/unstorable-value
 ├── put_skipped uri=app://self/unstorable-value reason=unstorable [event]
 └── cache_miss layer=resource durationMs=[volatile]
 get uri=page://self/html/unstorable-donut
-├── cache_miss layer=donut durationMs=[volatile] [event]
+├── cache_miss layer=donut [event]
 ├── put_donut uri=page://self/html/unstorable-donut [event]
 ├── cdn_headers uri=page://self/html/unstorable-donut [event]
 ├── put_skipped uri=page://self/html/unstorable-donut reason=unstorable [event]

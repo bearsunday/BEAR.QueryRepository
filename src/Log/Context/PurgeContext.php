@@ -11,8 +11,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class PurgeContext extends AbstractContext
 {
-    public const TYPE = 'purge';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/purge.json';
+    public const string TYPE = 'purge';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/purge.json';
 
     public function __construct(
         public readonly string $uri,

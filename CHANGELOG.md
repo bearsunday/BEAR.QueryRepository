@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A response sent with `no-store` because what a `#[DependsOn]`, `#[ResourceParam]` or `#[Embed]` target depends on cannot be read records `dependency_not_read` with that target and the reason, such as the class and message of the exception raised while creating it. `KeepMutationsAndFailures` keeps it.
 
 ### Changed
+- Requires PHP 8.3 or later.
+- Requires `koriym/semantic-logger` 0.12 (`^0.12`); custom loggers opt into manual-call scope rooting with `Koriym\SemanticLogger\TopLevelAwareInterface`. `Log\TopLevelAwareInterface` extends it and is deprecated, so a logger implementing it works as before. `LogJson::$records` is private in 0.12; a custom `RetentionPolicyInterface` or `LogWriterInterface` reads `isEmpty()` or `toArray()`.
 - **Behaviour change**: a `#[DependsOn]` template that lacks a required `onGet()` parameter of the resource it names throws `TemplateLacksRequiredParameter` when the declaration is first read; a `#[Purge]` or `#[Refresh]` template also throws it when it lacks a class parameter without a default or a required `#[Input]` field. Add the parameter to the template.
 
 ### Fixed

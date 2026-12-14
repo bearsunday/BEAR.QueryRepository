@@ -26,7 +26,7 @@ use function uri_template;
  */
 final readonly class EmbeddedUris
 {
-    private const SELF_LINK = '_self';
+    private const string SELF_LINK = '_self';
 
     public function __construct(
         private UriTemplates $uriTemplates,

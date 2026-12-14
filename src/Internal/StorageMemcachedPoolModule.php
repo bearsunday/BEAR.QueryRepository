@@ -32,7 +32,7 @@ use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
 final class StorageMemcachedPoolModule extends AbstractModule
 {
     /** Own name: `ProdQueryRepositoryModule` binds `ResourceObjectPool` to the local cache */
-    private const ITEMS_POOL = 'memcachedItemsPool';
+    private const string ITEMS_POOL = 'memcachedItemsPool';
 
     #[Override]
     protected function configure(): void
