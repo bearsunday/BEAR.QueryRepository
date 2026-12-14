@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Requires PHP 8.3 or later.
-- Requires `koriym/semantic-logger` 0.12 (`^0.12`); custom loggers opt into manual-call scope rooting with `Koriym\SemanticLogger\TopLevelAwareInterface`. `Log\TopLevelAwareInterface` extends it and is deprecated, so a logger implementing it works as before.
+- Requires `koriym/semantic-logger` 0.12 (`^0.12`); custom loggers opt into manual-call scope rooting with `Koriym\SemanticLogger\TopLevelAwareInterface`. `Log\TopLevelAwareInterface` extends it and is deprecated, so a logger implementing it works as before. `LogJson::$records` is private in 0.12; a custom `RetentionPolicyInterface` or `LogWriterInterface` reads `isEmpty()` or `toArray()`.
 - **Behaviour change**: a `#[DependsOn]` template that lacks a required `onGet()` parameter of the resource it names throws `TemplateLacksRequiredParameter` when the declaration is first read; a `#[Purge]` or `#[Refresh]` template also throws it when it lacks a class parameter without a default or a required `#[Input]` field. Add the parameter to the template.
 
 ### Fixed
