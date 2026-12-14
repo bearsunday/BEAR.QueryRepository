@@ -27,6 +27,7 @@ use function array_keys;
 use function array_map;
 use function array_merge;
 use function array_values;
+use function implode;
 use function in_array;
 use function is_array;
 use function method_exists;
@@ -42,6 +43,8 @@ use function sprintf;
  */
 final class DependsOnTags
 {
+    private const EMBED_NOT_NAMED = 'only its onGet() can name what an #[Embed] requests';
+
     /** @var array<class-string, list<DependsOn>> */
     private array $onGet = [];
 
@@ -184,11 +187,11 @@ final class DependsOnTags
         } catch (Error $e) {
             throw $e;
         } catch (Throwable $e) {
-            throw new DependencyNotRead($uri, 0, $e);
+            throw DependencyNotRead::thrown($uri, $e);
         }
 
         if (method_exists($ro, 'onGet') && NamedParams::onGet($ro)->readsWebContext()) {
-            throw new DependencyNotRead((string) $ro->uri);
+            throw new DependencyNotRead((string) $ro->uri, 'its onGet() reads the web context');
         }
 
         // A new instance holds the initial value of its body, which onGet() has not returned
@@ -229,7 +232,7 @@ final class DependsOnTags
         }
 
         if (($this->inProgress[$id] ?? null) === true) {
-            throw new DependencyNotRead((string) $ro->uri);
+            throw new DependencyNotRead((string) $ro->uri, 'it is being run');
         }
 
         return $this->dependenciesFromBody($ro, $id, $visited);
@@ -248,17 +251,18 @@ final class DependsOnTags
     {
         $donut = $this->storage->getDonut($ro->uri);
         if ($donut instanceof ResourceDonut) {
-            return [...$donut->getStorageTags(), ...$this->tags(($this->embeddedUris)($ro, $donut->holes()) ?? throw new DependencyNotRead((string) $ro->uri), $visited)];
+            return [...$donut->getStorageTags(), ...$this->tags(($this->embeddedUris)($ro, $donut->holes()) ?? throw new DependencyNotRead((string) $ro->uri, self::EMBED_NOT_NAMED), $visited)];
         }
 
         // RequiredParameterCheck leaves out a template whose keys come with each request
-        if (NamedParams::onGet($ro)->lacking($ro->uri->query) !== []) {
-            throw new DependencyNotRead((string) $ro->uri);
+        $lacking = NamedParams::onGet($ro)->lacking($ro->uri->query);
+        if ($lacking !== []) {
+            throw new DependencyNotRead((string) $ro->uri, sprintf("its query lacks '%s'", implode("', '", $lacking)));
         }
 
         $ran = $this->ran[$id] ??= $this->run($id, (string) $ro->uri);
         if ($ran->code >= Code::ERROR) {
-            throw new DependencyNotRead((string) $ro->uri);
+            throw new DependencyNotRead((string) $ro->uri, sprintf('it answered %d', $ran->code));
         }
 
         if ($ran->code >= Code::BAD_REQUEST) {
@@ -294,7 +298,7 @@ final class DependsOnTags
      */
     private function dependenciesOfReturned(array $returned, array &$visited): array
     {
-        $embedded = $returned['embedded'] ?? throw new DependencyNotRead((string) $returned['ro']->uri);
+        $embedded = $returned['embedded'] ?? throw new DependencyNotRead((string) $returned['ro']->uri, self::EMBED_NOT_NAMED);
 
         return [...$returned['keys'], ...$this->resourceParamSources->tags($returned['ro'])->toArray(), ...$this->tags([...$returned['declared'], ...$embedded], $visited)];
     }

@@ -37,6 +37,8 @@ declare(strict_types=1);
  *                                  a #[CacheableResponse] donut, no CDN-Cache-Control;
  *                                  put_skipped{reason: expired} and no-store for a
  *                                  #[Cacheable] expiryAt already past
+ *   L. Dependency not read ....... dependency_not_read: a #[DependsOn] target whose
+ *                                  constructor throws, the response sent with no-store
  *
  * Together with the other three demos this reaches every context type, every
  * schema enum value and every command producer the package can emit.
@@ -464,3 +466,16 @@ $expiredRo = $resource->get('app://self/past-expiry');
 echo sprintf('K3 GET a #[Cacheable] value whose expiryAt has passed -> Cache-Control: %s, put_skipped(expired)', $expiredRo->headers['Cache-Control'] ?? '(none)') . PHP_EOL;
 
 $report($logger->flush(), 'K. unstorable response');
+
+// -------------------------------------------- L. dependency not read (issue #360)
+// guarded-top #[DependsOn] guarded-mid, whose constructor throws: a write to guarded-mid
+// could not purge guarded-top, so it is served with no-store, and the log names the
+// target and the exception.
+$injector = $newInjector();
+$resource = $injector->getInstance(ResourceInterface::class);
+$logger = $injector->getInstance(SemanticLoggerInterface::class, CacheLog::class);
+
+$guardedRo = $resource->get('app://self/transitive/guarded-top');
+echo sprintf('L1 GET a resource whose #[DependsOn] target cannot be built -> %d, Cache-Control: %s, dependency_not_read', $guardedRo->code, $guardedRo->headers['Cache-Control'] ?? '(none)') . PHP_EOL;
+
+$report($logger->flush(), 'L. dependency not read');

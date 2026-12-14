@@ -9,6 +9,7 @@ use BEAR\QueryRepository\Exception\CacheStoreException;
 use BEAR\QueryRepository\Exception\TemplateLacksRequiredParameter;
 use BEAR\QueryRepository\Internal\CacheIdentityFactory;
 use BEAR\QueryRepository\Internal\GlobalServerContext;
+use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\Resource\AssistedWebContextParam;
 use BEAR\Resource\Method;
 use BEAR\Resource\ResourceInterface;
@@ -24,23 +25,29 @@ use FakeVendor\HelloWorld\Resource\App\Transitive\PrivateB;
 use FakeVendor\HelloWorld\Resource\App\Transitive\QueryOrderParent;
 use FakeVendor\HelloWorld\Resource\App\Transitive\SelfEmbed;
 use FakeVendor\HelloWorld\Resource\App\Transitive\ThrowMid;
+use Koriym\SemanticLogger\SemanticLoggerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\Injector;
 use RuntimeException;
 
 use function explode;
+use function json_encode;
 use function restore_error_handler;
 use function set_error_handler;
 
 use const E_USER_WARNING;
+use const JSON_UNESCAPED_SLASHES;
 
 /** A resource that #[DependsOn] a URI also depends on what that URI depends on */
 class TransitiveDependsOnTest extends TestCase
 {
+    use SemanticLogTreeTrait;
+
     private ResourceInterface $resource;
     private QueryRepositoryInterface $repository;
     private ResourceStorageInterface $storage;
+    private SemanticLoggerInterface $logger;
 
     protected function setUp(): void
     {
@@ -48,6 +55,7 @@ class TransitiveDependsOnTest extends TestCase
         $this->repository = $injector->getInstance(QueryRepositoryInterface::class);
         $this->resource = $injector->getInstance(ResourceInterface::class);
         $this->storage = $injector->getInstance(ResourceStorageInterface::class);
+        $this->logger = $injector->getInstance(SemanticLoggerInterface::class, CacheLog::class);
         C::$runs = 0;
         BodyParent::$runs = 0;
         QueryOrderParent::$runs = 0;
@@ -718,6 +726,61 @@ class TransitiveDependsOnTest extends TestCase
 
         $repository->purge(new Uri('app://self/transitive/c?id=keyed-1'));
         $this->assertNull($repository->get($uri));
+    }
+
+    /** @return iterable<string, array{string, string, string}> the URI read, the dependency that cannot be read and why */
+    public static function notReadProvider(): iterable
+    {
+        $t = 'app://self/transitive';
+
+        yield 'its constructor throws' => ["{$t}/guarded-top", "{$t}/guarded-mid", 'RuntimeException: no signed-in user'];
+        yield 'it reads the web context' => ["{$t}/cookie-top?id=1", "{$t}/cookie-mid", 'its onGet() reads the web context'];
+        yield 'an #[Embed] only its onGet() names' => ["{$t}/self-param-top?id=1", "{$t}/self-param-mid?id=1", 'only its onGet() can name what an #[Embed] requests'];
+        yield 'a donut whose #[Embed] only its onGet() names' => ["{$t}/self-param-page?id=1", "{$t}/self-param-mid?id=1", 'only its onGet() can name what an #[Embed] requests'];
+        yield 'its query lacks a required parameter' => ["{$t}/lacking-path-top", "{$t}/paged", "its query lacks 'page'"];
+        yield 'it answers a server error' => ["{$t}/unavailable-top?id=1", "{$t}/unavailable-mid?id=1", 'it answered 503'];
+    }
+
+    #[DataProvider('notReadProvider')]
+    public function testTheDependencyThatCannotBeReadIsLogged(string $uri, string $dependency, string $reason): void
+    {
+        $this->resource->get($uri);
+        $notRead = self::eventContextsJsonOf($this->flushAndValidate($this->logger), 'dependency_not_read');
+        $this->assertSame([json_encode(['parent' => $uri, 'dependency' => $dependency, 'reason' => $reason], JSON_UNESCAPED_SLASHES)], $notRead);
+    }
+
+    public function testTheDependencyOfAHoleThatCannotBeReadIsLoggedWhenTheDonutIsRenderedAgain(): void
+    {
+        $uri = 'app://self/transitive/self-donut-page?id=1';
+        $this->resource->get($uri);
+        $this->repository->purge(new Uri('app://self/transitive/c?id=self-1'));
+        $this->logger->flush();
+
+        $this->resource->get($uri);
+        $notRead = self::eventContextsJsonOf($this->flushAndValidate($this->logger), 'dependency_not_read');
+        $reason = 'only its onGet() can name what an #[Embed] requests';
+        $this->assertSame([
+            json_encode(['parent' => 'app://self/transitive/self-donut-hole?id=1', 'dependency' => 'app://self/transitive/self-donut-dep?id=1', 'reason' => $reason], JSON_UNESCAPED_SLASHES),
+            json_encode(['parent' => $uri, 'dependency' => 'app://self/transitive/self-donut-dep?id=1', 'reason' => $reason], JSON_UNESCAPED_SLASHES),
+        ], $notRead);
+    }
+
+    public function testTheDependencyOfAResourceReadWhileItIsBeingRunIsLogged(): void
+    {
+        $this->resource->get('app://self/transitive/run-top?id=1');
+        $notRead = self::eventContextsJsonOf($this->flushAndValidate($this->logger), 'dependency_not_read');
+        $this->assertSame([json_encode(['parent' => 'app://self/transitive/run-inner?id=1', 'dependency' => 'app://self/transitive/run-mid?id=1', 'reason' => 'it is being run'], JSON_UNESCAPED_SLASHES)], $notRead);
+    }
+
+    public function testADonutThatCannotReadItsOwnDependencyNorItsHolesIsLoggedOnce(): void
+    {
+        $uri = 'app://self/transitive/guarded-hole-page?id=1';
+        $this->resource->get($uri);
+        $notRead = self::eventContextsJsonOf($this->flushAndValidate($this->logger), 'dependency_not_read');
+        $this->assertSame([
+            json_encode(['parent' => 'app://self/transitive/self-param-top?id=1', 'dependency' => 'app://self/transitive/self-param-mid?id=1', 'reason' => 'only its onGet() can name what an #[Embed] requests'], JSON_UNESCAPED_SLASHES),
+            json_encode(['parent' => $uri, 'dependency' => 'app://self/transitive/guarded-mid', 'reason' => 'RuntimeException: no signed-in user'], JSON_UNESCAPED_SLASHES),
+        ], $notRead);
     }
 
     private function isStored(string $uri): bool
