@@ -15,6 +15,7 @@ use BEAR\QueryRepository\Log\Context\PreWriteCleanupContext;
 use Koriym\SemanticLogger\LogJson;
 use Override;
 
+use function array_filter;
 use function in_array;
 use function is_array;
 use function random_int;
@@ -69,11 +70,8 @@ final class KeepMutationsAndFailures implements RetentionPolicyInterface
     private function hasNotableLog(array $children): bool
     {
         $previous = null;
-        foreach ($children as $child) {
-            if (! is_array($child)) {
-                continue;
-            }
-
+        /** @var array<mixed, mixed> $child */
+        foreach (array_filter($children, is_array(...)) as $child) {
             // An invalidate is pre-write cleanup only when the event before it in its scope is the marker
             if ($this->isEvent($child)) {
                 $childType = $child['type'] ?? null;
