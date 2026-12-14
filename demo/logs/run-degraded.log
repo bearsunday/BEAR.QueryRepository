@@ -2574,3 +2574,70 @@ get uri=app://self/past-expiry
     ]
 }
 Schema validation: OK (14 entries)
+L1 GET a resource whose #[DependsOn] target cannot be built -> 200, Cache-Control: no-store, dependency_not_read
+
+=== Cache Log Tree — L. dependency not read ===
+get uri=app://self/transitive/guarded-top
+├── dependency_not_read parent=app://self/transitive/guarded-top dependency=app://self/transitive/guarded-mid reason=RuntimeException: no signed-in user [event]
+├── cache_policy uri=app://self/transitive/guarded-top expiry=never resolvedTtl=31536000 [event]
+├── put_skipped uri=app://self/transitive/guarded-top reason=unstorable [event]
+└── cache_miss layer=resource durationMs=[volatile]
+
+=== Cache Log JSON — L. dependency not read ===
+{
+    "$schema": "https://koriym.github.io/Koriym.SemanticLogger/schemas/semantic-log.json",
+    "log": [
+        {
+            "id": "get_1",
+            "type": "get",
+            "schemaUrl": "https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/get.json",
+            "context": {
+                "uri": "app://self/transitive/guarded-top"
+            },
+            "log": [
+                {
+                    "id": "dependency_not_read_1",
+                    "type": "dependency_not_read",
+                    "schemaUrl": "https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/dependency_not_read.json",
+                    "context": {
+                        "parent": "app://self/transitive/guarded-top",
+                        "dependency": "app://self/transitive/guarded-mid",
+                        "reason": "RuntimeException: no signed-in user"
+                    }
+                },
+                {
+                    "id": "cache_policy_1",
+                    "type": "cache_policy",
+                    "schemaUrl": "https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/cache_policy.json",
+                    "context": {
+                        "uri": "app://self/transitive/guarded-top",
+                        "expiry": "never",
+                        "expirySecond": null,
+                        "expiryAt": null,
+                        "resolvedTtl": 31536000
+                    }
+                },
+                {
+                    "id": "put_skipped_1",
+                    "type": "put_skipped",
+                    "schemaUrl": "https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/put_skipped.json",
+                    "context": {
+                        "uri": "app://self/transitive/guarded-top",
+                        "reason": "unstorable",
+                        "code": null
+                    }
+                }
+            ],
+            "close": {
+                "id": "cache_miss_1",
+                "type": "cache_miss",
+                "schemaUrl": "https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/cache_miss.json",
+                "context": {
+                    "layer": "resource",
+                    "durationMs": 0
+                }
+            }
+        }
+    ]
+}
+Schema validation: OK (5 entries)

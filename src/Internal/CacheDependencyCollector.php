@@ -6,6 +6,7 @@ namespace BEAR\QueryRepository\Internal;
 
 use BEAR\QueryRepository\CacheDependencyInterface;
 use BEAR\QueryRepository\Header;
+use BEAR\QueryRepository\Log\Context\DependencyNotReadContext;
 use BEAR\QueryRepository\Log\Context\DependencySkippedContext;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\Resource\AbstractRequest;
@@ -47,8 +48,8 @@ final readonly class CacheDependencyCollector
                     $this->depends($ro, $child, $dependencies->read($child));
                 }
             });
-        } catch (DependencyNotRead) {
-            $this->forbidSharing($ro);
+        } catch (DependencyNotRead $e) {
+            $this->forbidSharing($ro, $e);
         }
     }
 
@@ -68,8 +69,8 @@ final readonly class CacheDependencyCollector
                     $child = $request->resourceObject;
                     $this->depends($ro, $child, $dependencies->embedded($child));
                 }
-            } catch (DependencyNotRead) {
-                $this->forbidSharing($ro);
+            } catch (DependencyNotRead $e) {
+                $this->forbidSharing($ro, $e);
             }
 
             return $write();
@@ -77,9 +78,10 @@ final readonly class CacheDependencyCollector
     }
 
     /** A response that would miss a purge is stored neither here nor by a CDN */
-    public function forbidSharing(ResourceObject $ro): void
+    public function forbidSharing(ResourceObject $ro, DependencyNotRead $notRead): void
     {
         $ro->headers[Header::keyOf($ro->headers, Header::CACHE_CONTROL)] = 'no-store';
+        $this->logger->event(new DependencyNotReadContext((string) $ro->uri, $notRead->uri, $notRead->reason));
     }
 
     /** A #[ResourceParam] resource is gone by now, so the dependency is built from its URI */

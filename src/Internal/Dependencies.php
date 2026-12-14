@@ -19,7 +19,7 @@ final class Dependencies
 {
     /** @var array<string, TagSet|null> by class and URI; null when the resource declares nothing and passes nothing up */
     private array $found = [];
-    private bool $complete = true;
+    private DependencyNotRead|null $notRead = null;
 
     public function __construct(
         private TagSet $keys,
@@ -35,17 +35,17 @@ final class Dependencies
     {
         try {
             $this->embedded($ro);
-        } catch (DependencyNotRead) {
-            $this->complete = false;
+        } catch (DependencyNotRead $e) {
+            $this->notRead ??= $e;
         }
 
         $this->keys = $this->keys->merge($this->cacheTags->tags($ro));
     }
 
-    /** @return bool false when what a hole depends on could not be read */
-    public function isComplete(): bool
+    /** @return DependencyNotRead|null the first a hole raised; null when what each hole depends on was read */
+    public function notRead(): DependencyNotRead|null
     {
-        return $this->complete;
+        return $this->notRead;
     }
 
     /**
