@@ -70,7 +70,7 @@ final readonly class CacheDependencyCollector
                     $this->depends($ro, $child, $dependencies->embedded($child));
                 }
             } catch (DependencyNotRead $e) {
-                $this->forbidSharing($ro, $e);
+                $dependencies->notRead($e);
             }
 
             return $write();

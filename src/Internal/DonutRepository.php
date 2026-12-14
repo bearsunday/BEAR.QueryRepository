@@ -116,7 +116,7 @@ final readonly class DonutRepository implements DonutRepositoryInterface
         // A renderer per write isolates hole views across requests and coroutines
         $renderer = $this->rendererProvider->get();
         $donut = ResourceDonut::create($ro, $renderer, $keys, $sMaxAge, $isPage)->withStorageState($ttl, $templateTags);
-        $notRead = $keys->notRead();
+        $notRead = $keys->firstNotRead();
         if ($notRead !== null) {
             $this->dependencyCollector->forbidSharing($ro, $notRead);
         }
@@ -169,7 +169,7 @@ final readonly class DonutRepository implements DonutRepositoryInterface
         $dependencies = $this->dependencyCollector->begin(new TagSet());
         $donut->refresh($this->resource, $ro, $dependencies);
         $this->cacheTags->tagHeader($ro);
-        $notRead = $dependencies->notRead();
+        $notRead = $dependencies->firstNotRead();
         if ($notRead !== null) {
             $this->dependencyCollector->forbidSharing($ro, $notRead);
             $this->headerSetter->template($ro, Storability::Unstorable);

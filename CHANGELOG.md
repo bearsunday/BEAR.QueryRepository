@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `#[PurgeAll]` on a write method invalidates the application key of `AppSurrogateKeyModule` after a response below 400 on the server, and is recorded in the `command` log scope. The CDN purge needs a bound `PurgerInterface`, such as the one from `FastlyModule`; the default `NullPurger` skips it. Without `AppSurrogateKeyModule` the write throws `AppSurrogateKeyNotBound` before it runs.
-- A response sent with `no-store` because what a `#[DependsOn]`, `#[ResourceParam]` or `#[Embed]` target depends on cannot be read records `dependency_not_read` with that target and the reason, such as the exception its constructor threw. `KeepMutationsAndFailures` keeps it.
+- A response sent with `no-store` because what a `#[DependsOn]`, `#[ResourceParam]` or `#[Embed]` target depends on cannot be read records `dependency_not_read` with that target and the reason, such as the class and message of the exception raised while creating it. `KeepMutationsAndFailures` keeps it.
 
 ### Changed
 - **Behaviour change**: a `#[DependsOn]` template that lacks a required `onGet()` parameter of the resource it names throws `TemplateLacksRequiredParameter` when the declaration is first read; a `#[Purge]` or `#[Refresh]` template also throws it when it lacks a class parameter without a default or a required `#[Input]` field. Add the parameter to the template.

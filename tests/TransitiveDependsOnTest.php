@@ -765,6 +765,24 @@ class TransitiveDependsOnTest extends TestCase
         ], $notRead);
     }
 
+    public function testTheDependencyOfAResourceReadWhileItIsBeingRunIsLogged(): void
+    {
+        $this->resource->get('app://self/transitive/run-top?id=1');
+        $notRead = self::eventContextsJsonOf($this->flushAndValidate($this->logger), 'dependency_not_read');
+        $this->assertSame([json_encode(['parent' => 'app://self/transitive/run-inner?id=1', 'dependency' => 'app://self/transitive/run-mid?id=1', 'reason' => 'it is being run'], JSON_UNESCAPED_SLASHES)], $notRead);
+    }
+
+    public function testADonutThatCannotReadItsOwnDependencyNorItsHolesIsLoggedOnce(): void
+    {
+        $uri = 'app://self/transitive/guarded-hole-page?id=1';
+        $this->resource->get($uri);
+        $notRead = self::eventContextsJsonOf($this->flushAndValidate($this->logger), 'dependency_not_read');
+        $this->assertSame([
+            json_encode(['parent' => 'app://self/transitive/self-param-top?id=1', 'dependency' => 'app://self/transitive/self-param-mid?id=1', 'reason' => 'only its onGet() can name what an #[Embed] requests'], JSON_UNESCAPED_SLASHES),
+            json_encode(['parent' => $uri, 'dependency' => 'app://self/transitive/guarded-mid', 'reason' => 'RuntimeException: no signed-in user'], JSON_UNESCAPED_SLASHES),
+        ], $notRead);
+    }
+
     private function isStored(string $uri): bool
     {
         return $this->repository->get(new Uri($uri)) !== null;

@@ -36,14 +36,19 @@ final class Dependencies
         try {
             $this->embedded($ro);
         } catch (DependencyNotRead $e) {
-            $this->notRead ??= $e;
+            $this->notRead($e);
         }
 
         $this->keys = $this->keys->merge($this->cacheTags->tags($ro));
     }
 
-    /** @return DependencyNotRead|null the first a hole raised; null when what each hole depends on was read */
-    public function notRead(): DependencyNotRead|null
+    public function notRead(DependencyNotRead $e): void
+    {
+        $this->notRead ??= $e;
+    }
+
+    /** @return DependencyNotRead|null the first recorded; null when everything depended on was read */
+    public function firstNotRead(): DependencyNotRead|null
     {
         return $this->notRead;
     }
