@@ -12,12 +12,11 @@ use BEAR\QueryRepository\Log\Context\ManualInvalidateContext;
 use BEAR\QueryRepository\Log\Context\ManualPurgeContext;
 use BEAR\QueryRepository\Log\Context\ManualStoreContext;
 use BEAR\QueryRepository\Log\Context\PreWriteCleanupContext;
-use Koriym\SemanticLogger\CloseEntry;
 use Koriym\SemanticLogger\LogJson;
-use Koriym\SemanticLogger\OpenEntry;
 use Override;
 
 use function in_array;
+use function is_array;
 use function random_int;
 
 /**
@@ -37,40 +36,74 @@ final class KeepMutationsAndFailures implements RetentionPolicyInterface
     #[Override]
     public function keeps(LogJson $log): bool
     {
-        return $this->isNotable($log) || ($this->sampleRate > 0 && random_int(1, $this->sampleRate) === 1);
+        return $this->isNotable($log->toArray()) || ($this->sampleRate > 0 && random_int(1, $this->sampleRate) === 1);
     }
 
-    private function isNotable(LogJson $log): bool
+    /**
+     * @param array<mixed, mixed> $node the document, a scope, its close or an event
+     *
+     * @psalm-suppress MixedAssignment
+     */
+    private function isNotable(array $node): bool
     {
-        $lastEventOf = [];
-        foreach ($log->records as $record) {
-            if ($record instanceof OpenEntry && in_array($record->type, self::MUTATION_SCOPES, true)) {
-                return true;
-            }
+        $type = $node['type'] ?? null;
+        if (in_array($type, self::MUTATION_SCOPES, true) || $type === DependencyNotReadContext::TYPE || $this->isMissingEffect($type, $node['context'] ?? null)) {
+            return true;
+        }
 
-            if ($record->type === DependencyNotReadContext::TYPE || $this->isMissingEffect($record->type, $record->context)) {
-                return true;
-            }
+        $children = $node['log'] ?? null;
+        if (is_array($children) && $this->hasNotableLog($children)) {
+            return true;
+        }
 
-            if ($record instanceof OpenEntry || $record instanceof CloseEntry) {
+        $close = $node['close'] ?? null;
+
+        return is_array($close) && $this->isNotable($close);
+    }
+
+    /**
+     * @param array<mixed, mixed> $children
+     *
+     * @psalm-suppress MixedAssignment
+     */
+    private function hasNotableLog(array $children): bool
+    {
+        $previous = null;
+        foreach ($children as $child) {
+            if (! is_array($child)) {
                 continue;
             }
 
             // An invalidate is pre-write cleanup only when the event before it in its scope is the marker
-            $scope = (string) $record->openId;
-            if ($record->type === InvalidateContext::TYPE && ($lastEventOf[$scope] ?? null) !== PreWriteCleanupContext::TYPE) {
-                return true;
+            if ($this->isEvent($child)) {
+                $childType = $child['type'] ?? null;
+                if ($childType === InvalidateContext::TYPE && $previous !== PreWriteCleanupContext::TYPE) {
+                    return true;
+                }
+
+                $previous = $childType;
             }
 
-            $lastEventOf[$scope] = $record->type;
+            if ($this->isNotable($child)) {
+                return true;
+            }
         }
 
         return false;
     }
 
-    /** @param array<string, mixed> $context */
-    private function isMissingEffect(string $type, array $context): bool
+    /** @param array<mixed, mixed> $node */
+    private function isEvent(array $node): bool
     {
+        return ! isset($node['close']) && ! isset($node['log']) && ! isset($node['openId']);
+    }
+
+    private function isMissingEffect(mixed $type, mixed $context): bool
+    {
+        if (! is_array($context)) {
+            return false;
+        }
+
         if (($context['saved'] ?? null) === false) {
             return true;
         }
