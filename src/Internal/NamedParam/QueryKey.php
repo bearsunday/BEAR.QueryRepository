@@ -19,7 +19,7 @@ use function strtolower;
  */
 final readonly class QueryKey
 {
-    private const UPPER_CASE = '/[A-Z]/';
+    private const string UPPER_CASE = '/[A-Z]/';
 
     /** $name where BEAR.Resource reads no other spelling */
     public string $snakeName;

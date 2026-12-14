@@ -23,7 +23,7 @@ use function is_object;
 final class NamedParamsDriftTest extends TestCase
 {
     /** The kinds BEAR.Resource reads from the query alone */
-    private const QUERY_KINDS = ['InputParam', 'ClassParam', 'OptionalParam', 'RequiredParam'];
+    private const array QUERY_KINDS = ['InputParam', 'ClassParam', 'OptionalParam', 'RequiredParam'];
 
     private InjectorInterface $injector;
 

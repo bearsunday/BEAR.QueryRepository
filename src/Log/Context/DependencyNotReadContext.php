@@ -11,8 +11,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class DependencyNotReadContext extends AbstractContext
 {
-    public const TYPE = 'dependency_not_read';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/dependency_not_read.json';
+    public const string TYPE = 'dependency_not_read';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/dependency_not_read.json';
 
     public function __construct(
         public readonly string $parent,

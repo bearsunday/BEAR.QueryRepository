@@ -43,7 +43,7 @@ use function sprintf;
  */
 final class DependsOnTags
 {
-    private const EMBED_NOT_NAMED = 'only its onGet() can name what an #[Embed] requests';
+    private const string EMBED_NOT_NAMED = 'only its onGet() can name what an #[Embed] requests';
 
     /** @var array<class-string, list<DependsOn>> */
     private array $onGet = [];

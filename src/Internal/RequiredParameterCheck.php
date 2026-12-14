@@ -32,8 +32,8 @@ use const PHP_URL_QUERY;
 final readonly class RequiredParameterCheck
 {
     /** An exploded query or a reserved expansion, whose keys come with each request */
-    private const KEYS_PER_REQUEST = '/\{(?:[?&][^}]*\*|\+)/';
-    private const ANY_VALUE = '0';
+    private const string KEYS_PER_REQUEST = '/\{(?:[?&][^}]*\*|\+)/';
+    private const string ANY_VALUE = '0';
 
     public function __construct(
         private ResourceInterface $resource,
