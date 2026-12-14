@@ -14,9 +14,11 @@ use BEAR\QueryRepository\Internal\CommandQuery;
 use BEAR\QueryRepository\Internal\CommandScope;
 use BEAR\QueryRepository\Internal\DependsOnRows;
 use BEAR\QueryRepository\Internal\DependsOnTags;
+use BEAR\QueryRepository\Internal\EmbeddedUris;
 use BEAR\QueryRepository\Internal\EntityTags;
 use BEAR\QueryRepository\Internal\GlobalServerContext;
 use BEAR\QueryRepository\Internal\MatchQuery;
+use BEAR\QueryRepository\Internal\PurgeAllCommand;
 use BEAR\QueryRepository\Internal\QueryRepository;
 use BEAR\QueryRepository\Internal\RefreshAnnotatedCommand;
 use BEAR\QueryRepository\Internal\ReplacedEntry;
@@ -83,6 +85,7 @@ final class QueryRepositoryModule extends AbstractModule
         $this->bind(EntityTags::class);
         $this->bind(ResourceBodyEvaluator::class);
         $this->bind(CommandScope::class);
+        $this->bind(PurgeAllCommand::class);
         $this->bind(CacheFailure::class);
         $this->bind(CacheLogScope::class);
         $this->bind(ResourceParamSources::class);
@@ -90,6 +93,7 @@ final class QueryRepositoryModule extends AbstractModule
         $this->bind(DependsOnTags::class)->in(Scope::SINGLETON);
         $this->bind(CacheDependencyCollector::class);
         $this->bind(BaseUriTag::class);
+        $this->bind(EmbeddedUris::class);
         $this->bind(EtagSetterInterface::class)->to(EtagSetter::class);
         $this->bind(NamedParameterInterface::class)->to(NamedParameter::class);
         $this->bind(ResourceStorageInterface::class)->to(ResourceStorage::class)->in(Scope::SINGLETON);

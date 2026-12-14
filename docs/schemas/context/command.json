@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/command.json",
     "title": "command",
-    "description": "Open: a write/command scope (#[Refresh]/#[Purge]); purges nest under it.",
+    "description": "Open: a write/command scope (#[Refresh]/#[Purge]/#[PurgeAll]); purges nest under it.",
     "type": "object",
     "required": [
         "method",
@@ -13,19 +13,19 @@
             "type": "string"
         },
         "annotations": {
-            "description": "the #[Refresh]/#[Purge] annotations on the write method, in declaration order; empty when it declares none",
+            "description": "the #[Refresh]/#[Purge]/#[PurgeAll] annotations on the write method, in declaration order; empty when it declares none",
             "type": "array",
             "items": {
                 "type": "object",
                 "required": [
-                    "class",
-                    "uri"
+                    "class"
                 ],
                 "properties": {
                     "class": {
                         "type": "string"
                     },
                     "uri": {
+                        "description": "the URI template; absent for #[PurgeAll]",
                         "type": "string"
                     }
                 },

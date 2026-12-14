@@ -11,6 +11,7 @@ use BEAR\QueryRepository\Internal\CacheableClassMatcher;
 use BEAR\QueryRepository\Internal\ConditionalRequest;
 use BEAR\QueryRepository\Internal\DeclaredCacheControl;
 use BEAR\QueryRepository\Internal\RefreshTemplateValidator;
+use BEAR\QueryRepository\Internal\RequiredParameterCheck;
 use BEAR\QueryRepository\Internal\UnsafeMethodMatcher;
 use BEAR\QueryRepository\Internal\UriTemplates;
 use BEAR\RepositoryModule\Annotation\AbstractCacheControl;
@@ -44,6 +45,7 @@ final class CacheableModule extends AbstractModule
         $this->bind(ConditionalResponseInterface::class)->to(ConditionalResponse::class);
         $this->bind(DeclaredCacheControl::class)->in(Scope::SINGLETON);
         $this->bind(UriTemplates::class);
+        $this->bind(RequiredParameterCheck::class);
         $this->bind(RefreshTemplateValidator::class)->in(Scope::SINGLETON);
         $this->bind(CacheableClassMatcher::class);
         $this->install(new StorageExpiryModule(60, 60 * 60, 60 * 60 * 24));

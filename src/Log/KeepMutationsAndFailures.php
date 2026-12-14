@@ -6,6 +6,7 @@ namespace BEAR\QueryRepository\Log;
 
 use BEAR\QueryRepository\Log\Context\CacheErrorContext;
 use BEAR\QueryRepository\Log\Context\CommandContext;
+use BEAR\QueryRepository\Log\Context\DependencyNotReadContext;
 use BEAR\QueryRepository\Log\Context\InvalidateContext;
 use BEAR\QueryRepository\Log\Context\ManualInvalidateContext;
 use BEAR\QueryRepository\Log\Context\ManualPurgeContext;
@@ -20,7 +21,7 @@ use function in_array;
 use function random_int;
 
 /**
- * Keeps mutations (`command`, `manual_*`, non-cleanup `invalidate`), failed effects and a sample;
+ * Keeps mutations (`command`, `manual_*`, non-cleanup `invalidate`), failed effects, `dependency_not_read` and a sample;
  * failed reads and a lone `put_skipped` are dropped.
  */
 final class KeepMutationsAndFailures implements RetentionPolicyInterface
@@ -47,7 +48,7 @@ final class KeepMutationsAndFailures implements RetentionPolicyInterface
                 return true;
             }
 
-            if ($this->isMissingEffect($record->type, $record->context)) {
+            if ($record->type === DependencyNotReadContext::TYPE || $this->isMissingEffect($record->type, $record->context)) {
                 return true;
             }
 

@@ -466,6 +466,7 @@ final class StoragePdoModuleTest extends TestCase
             $storage->saveValue($ro, 0);
             $this->fail('Expected CacheStoreException');
         } catch (CacheStoreException $e) {
+            $this->assertSame('tag write threw', $e->getMessage());
             $this->assertSame('tag write threw', $e->getPrevious()?->getMessage());
             $this->assertCount(1, $throwingPool->deletedKeys);
             $this->assertStringStartsWith('ro-', $throwingPool->deletedKeys[0]);

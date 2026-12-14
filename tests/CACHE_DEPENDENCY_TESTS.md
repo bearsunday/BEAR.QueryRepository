@@ -157,7 +157,7 @@ Typed `AbstractContext` subclasses live in `src/Log/Context/` and each carries a
 |----|----|-----------|---------|
 | `get` | open | `CacheInterceptor`, `AbstractDonutCacheInterceptor` | A resource/donut GET scope (children nest under it) |
 | `cache_hit` / `cache_miss` (`layer`) | close/event | interceptors, `DonutRepository` | The lookup outcome (`layer`: resource / donut / donut-view) |
-| `command` (`method`/`annotations`) | open | `CommandInterceptor` (via `CommandScope`) | A write scope; `annotations` lists the method's `#[Refresh]`/`#[Purge]` attributes |
+| `command` (`method`/`annotations`) | open | `CommandInterceptor` (via `CommandScope`) | A write scope; `annotations` lists the method's `#[Refresh]`/`#[Purge]`/`#[PurgeAll]` attributes |
 | `depends_on` (`parent`/`child`/`childTags`) | event | `CacheDependency::depends()` | A dependency-graph edge |
 | `save_value` / `save_view` / `save_donut` / `save_donut_view` | event | `ResourceStorage` | What was stored, with `tags`, `ttl` (seconds until expiry; 0/null = no expiry set) and the `saved` outcome |
 | `pre_write_cleanup` (`uri`) | event | `QueryRepository::doPut()`, `DonutRepository::putStatic()`/`putDonut()` | Marker recorded by a writer right before it clears the entry it replaces: the `invalidate` immediately following it in the same scope is pre-write cleanup, not a real invalidation. A write into an empty slot - every miss - records neither |

@@ -71,7 +71,7 @@ final readonly class ResourceDonut
 
             $dependencies->addTo($ro);
         } catch (Throwable $e) {
-            throw new CacheStoreException(previous: $e);
+            throw new CacheStoreException($e->getMessage(), 0, $e);
         }
 
         return $ro;
@@ -129,6 +129,12 @@ final readonly class ResourceDonut
     public function getStorageTags(): array
     {
         return $this->storageTags;
+    }
+
+    /** @return list<string> the URI of each request it embeds again */
+    public function holes(): array
+    {
+        return $this->composition->holes();
     }
 
     private function hashContent(string $view): string

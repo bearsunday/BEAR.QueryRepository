@@ -86,7 +86,7 @@ composer build
 
 **CommandInterceptor** (`src/CommandInterceptor.php`)
 - Woven into every `onPost`/`onPut`/`onPatch`/`onDelete`; acts on responses below 400
-- Purges the resource's own key and every `#[Purge]`/`#[Refresh]` URI once each
+- Purges the resource's own key and every `#[Purge]`/`#[Refresh]` URI once each, then the application key for `#[PurgeAll]`
 - Then reads its own URI again where its GET is stored, then each `#[Refresh]` URI
 
 **DonutRepository** (`src/DonutRepository.php`)
@@ -168,11 +168,16 @@ Located in `src-annotation/`:
 #[Purge(uri: 'app://self/user/{id}')]
 ```
 
+**#[PurgeAll]** - Invalidates the application key (`AppSurrogateKeyModule`) after command; throws `AppSurrogateKeyNotBound` before the write without the module
+```php
+#[PurgeAll]
+```
+
 ### Cache Invalidation Flow
 
 1. A write method (`onPost`/`onPut`/`onPatch`/`onDelete`) runs
 2. On a response below 400, CommandInterceptor collects its own key and the URIs `#[Purge]`/`#[Refresh]` name (RefreshAnnotatedCommand expands the templates)
-3. QueryRepository purges each URI once; ResourceStorage.invalidateTags() invalidates the tagged entries in the RO pool
+3. QueryRepository purges each URI once; ResourceStorage.invalidateTags() invalidates the tagged entries in the RO pool, then the application key for `#[PurgeAll]`
 4. CDN purger (if configured) purges surrogate keys
 5. The own URI is read again where its GET is stored, then each `#[Refresh]` URI
 

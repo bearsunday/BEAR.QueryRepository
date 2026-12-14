@@ -11,6 +11,7 @@ use BEAR\QueryRepository\Internal\CacheableClassMatcher;
 use BEAR\QueryRepository\Internal\CommandQuery;
 use BEAR\QueryRepository\Internal\CommandScope;
 use BEAR\QueryRepository\Internal\MatchQuery;
+use BEAR\QueryRepository\Internal\PurgeAllCommand;
 use BEAR\QueryRepository\Internal\RefreshAnnotatedCommand;
 use BEAR\QueryRepository\Internal\RefreshTemplateValidator;
 use BEAR\QueryRepository\QueryRepositoryInterface;
@@ -29,8 +30,8 @@ use ReflectionClass;
 use function method_exists;
 
 /**
- * After a write below 400: purges its own key and the #[Purge]/#[Refresh]/#[Link(rel: 'collection')] URIs, then reads again
- * its own URI and each #[Refresh] URI. The first CacheStoreException is thrown after every read has run.
+ * After a write below 400: purges its own key, #[Purge]/#[Refresh]/#[Link(rel: 'collection')] URIs, and the application key for #[PurgeAll],
+ * then reads again its own URI and each #[Refresh] URI. The first CacheStoreException is thrown after every read has run.
  *
  * @see https://bearsunday.github.io/manuals/1.0/en/cache.html#tag-based-cache-invalidation
  * @internal
@@ -47,6 +48,7 @@ final readonly class CommandInterceptor implements MethodInterceptor
         private RefreshTemplateValidator $refreshTemplateValidator,
         private CommandScope $scope,
         private CacheableClassMatcher $cacheableClass,
+        private PurgeAllCommand $purgeAll,
     ) {
     }
 
@@ -54,6 +56,7 @@ final readonly class CommandInterceptor implements MethodInterceptor
     public function invoke(MethodInvocation $invocation): ResourceObject
     {
         ($this->refreshTemplateValidator)($invocation);
+        $this->purgeAll->validate($invocation);
         $target = $invocation->getThis();
         $sent = $target instanceof ResourceObject ? $this->sent($target) : null;
         /** @psalm-suppress MixedAssignment */
@@ -75,13 +78,16 @@ final readonly class CommandInterceptor implements MethodInterceptor
         $stored = $this->isStored($invocation);
         $getQuery = $sent === null ? null : $this->getQuery($invocation, $sent, $stored);
         $targets = $this->command->declared($invocation, $ro);
-        if ($sent === null || $getQuery === null) {
-            $failure = $this->purge($targets->purge);
-        } else {
-            $failure = $this->purge([...$this->commandQuery->ownUris($sent, $getQuery), ...$targets->purge]);
-            if ($stored) {
-                $this->rebuild($invocation, $sent, $getQuery);
-            }
+        $own = $sent === null || $getQuery === null ? [] : $this->commandQuery->ownUris($sent, $getQuery);
+        $failure = $this->purge([...$own, ...$targets->purge]);
+        try {
+            ($this->purgeAll)($invocation);
+        } catch (CacheStoreException $e) {
+            $failure ??= $e;
+        }
+
+        if ($stored && $sent !== null && $getQuery !== null) {
+            $this->rebuild($invocation, $sent, $getQuery);
         }
 
         $this->command->refresh($targets->refresh);
