@@ -56,12 +56,18 @@ final readonly class RefreshAnnotatedCommand
         $values = (is_array($ro->body) ? $ro->body : []) + $query;
         $purge = [];
         $refresh = [];
+        $notExpandable = null;
         foreach ($invocation->getMethod()->getAnnotations() as $annotation) {
             if (! $annotation instanceof Purge && ! $annotation instanceof Refresh) {
                 continue;
             }
 
-            $this->assertExpandable($invocation, $annotation, $values);
+            $missing = $this->uriTemplates->unbound($annotation->uri, $values);
+            if ($missing !== []) {
+                $notExpandable ??= $this->notExpandable($invocation, $annotation, $missing);
+                continue;
+            }
+
             $uris = array_map(static fn (string $uri): Uri => new Uri($uri), $this->uris($annotation->uri, $values));
             $purge = [...$purge, ...$uris];
             if ($annotation instanceof Refresh) {
@@ -76,7 +82,7 @@ final readonly class RefreshAnnotatedCommand
             }
         }
 
-        return new CommandTargets($purge, $refresh);
+        return new CommandTargets($purge, $refresh, $notExpandable);
     }
 
     /** @param list<Uri> $uris */
@@ -110,21 +116,14 @@ final readonly class RefreshAnnotatedCommand
 
     /**
      * @param MethodInvocation<object> $invocation
-     * @param array<array-key, mixed>  $values
-     *
-     * @throws PurgeNotExpandable
+     * @param list<string>             $missing
      */
-    private function assertExpandable(MethodInvocation $invocation, Purge|Refresh $annotation, array $values): void
+    private function notExpandable(MethodInvocation $invocation, Purge|Refresh $annotation, array $missing): PurgeNotExpandable
     {
-        $missing = $this->uriTemplates->unbound($annotation->uri, $values);
-        if ($missing === []) {
-            return;
-        }
-
         $method = $invocation->getMethod();
         $attribute = $annotation instanceof Refresh ? 'Refresh' : 'Purge';
 
-        throw new PurgeNotExpandable(
+        return new PurgeNotExpandable(
             $method->getDeclaringClass()->getName() . '::' . $method->getName(),
             sprintf("#[%s(uri: '%s')]", $attribute, $annotation->uri),
             $missing,

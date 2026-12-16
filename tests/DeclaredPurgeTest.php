@@ -10,6 +10,7 @@ use FakeVendor\HelloWorld\Resource\App\ArgumentPurgeWriter;
 use FakeVendor\HelloWorld\Resource\App\FanOutWriter;
 use FakeVendor\HelloWorld\Resource\App\PagedCategory;
 use FakeVendor\HelloWorld\Resource\App\TagPage;
+use FakeVendor\HelloWorld\Resource\App\UnboundPurgePage;
 use FakeVendor\HelloWorld\Resource\App\UnboundPurgeWriter;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\Injector;
@@ -27,6 +28,7 @@ class DeclaredPurgeTest extends TestCase
         TagPage::$version = 1;
         PagedCategory::$version = 1;
         UnboundPurgeWriter::$writes = 0;
+        UnboundPurgePage::$version = 1;
 
         parent::setUp();
     }
@@ -117,6 +119,22 @@ class DeclaredPurgeTest extends TestCase
         }
 
         $this->assertSame(1, UnboundPurgeWriter::$writes);
+    }
+
+    public function testWrittenResourceAndExpandableDeclarationsArePurgedBeforeTheThrow(): void
+    {
+        $this->resource->get('app://self/unbound-purge-page', ['id' => 'x']);
+        $this->resource->get('app://self/tag-page', ['id' => 'x']);
+
+        try {
+            $this->resource->put('app://self/unbound-purge-page', ['id' => 'x']);
+            $this->fail('PurgeNotExpandable expected');
+        } catch (PurgeNotExpandable $e) {
+            $this->assertSame("#[Purge(uri: 'app://self/tag-page?id={tag}')]", $e->declaration);
+        }
+
+        $this->assertSame(['v' => 'x:v2'], $this->resource->get('app://self/unbound-purge-page', ['id' => 'x'])->body);
+        $this->assertSame(['v' => 'x:1:v2'], $this->resource->get('app://self/tag-page', ['id' => 'x'])->body);
     }
 
     public function testNullVariableThrowsForARefresh(): void

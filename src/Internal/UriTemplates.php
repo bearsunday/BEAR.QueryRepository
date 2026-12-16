@@ -10,6 +10,7 @@ use function array_is_list;
 use function array_unique;
 use function array_values;
 use function explode;
+use function in_array;
 use function is_array;
 use function preg_match_all;
 use function preg_replace;
@@ -30,6 +31,9 @@ final readonly class UriTemplates
 {
     private const string EXPRESSION = '/\{([+#.\/;?&]?)([^}]+)\}/';
     private const string MODIFIER = '/(\*|:\d+)$/';
+
+    /** The operators whose expression, without a value, leaves the literal text around it in place */
+    private const array PREFIXLESS_OPERATORS = ['', '+'];
 
     /**
      * @param array<array-key, mixed> $values
@@ -116,7 +120,7 @@ final readonly class UriTemplates
     }
 
     /**
-     * The variables without a value outside `{?…}` and `{&…}`, where they would expand to an empty string
+     * The variables without a value in `{x}` and `{+x}`, which expand to an empty string between the literal text
      *
      * @param array<array-key, mixed> $values
      *
@@ -127,7 +131,7 @@ final readonly class UriTemplates
         preg_match_all(self::EXPRESSION, $template, $matches, PREG_SET_ORDER);
         $unbound = [];
         foreach ($matches as [, $operator, $expression]) {
-            if ($operator === '?' || $operator === '&') {
+            if (! in_array($operator, self::PREFIXLESS_OPERATORS, true)) {
                 continue;
             }
 
