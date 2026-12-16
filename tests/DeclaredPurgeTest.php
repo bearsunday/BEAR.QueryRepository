@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Exception\PurgeNotExpandable;
 use BEAR\Resource\ResourceInterface;
 use FakeVendor\HelloWorld\Resource\App\ArgumentPurgeWriter;
 use FakeVendor\HelloWorld\Resource\App\FanOutWriter;
 use FakeVendor\HelloWorld\Resource\App\PagedCategory;
 use FakeVendor\HelloWorld\Resource\App\TagPage;
+use FakeVendor\HelloWorld\Resource\App\UnboundPurgeWriter;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\Injector;
 
@@ -24,6 +26,7 @@ class DeclaredPurgeTest extends TestCase
         $this->resource = $this->injector->getInstance(ResourceInterface::class);
         TagPage::$version = 1;
         PagedCategory::$version = 1;
+        UnboundPurgeWriter::$writes = 0;
 
         parent::setUp();
     }
@@ -100,5 +103,39 @@ class DeclaredPurgeTest extends TestCase
 
         $this->assertSame(['v' => '1:1:20:v1'], $this->resource->get('app://self/paged-category', ['category_id' => 1, 'page' => 1])->body);
         $this->assertSame(['v' => '1:2:20:v2'], $this->resource->get('app://self/paged-category', ['category_id' => 1, 'page' => 2])->body);
+    }
+
+    public function testVariableWithoutAValueThrowsAfterTheWrite(): void
+    {
+        try {
+            $this->resource->post('app://self/unbound-purge-writer', ['id' => 'a']);
+            $this->fail('PurgeNotExpandable expected');
+        } catch (PurgeNotExpandable $e) {
+            $this->assertSame(UnboundPurgeWriter::class . '::onPost', $e->method);
+            $this->assertSame("#[Purge(uri: 'app://self/tag-page?id={tag}')]", $e->declaration);
+            $this->assertSame(['tag'], $e->missing);
+        }
+
+        $this->assertSame(1, UnboundPurgeWriter::$writes);
+    }
+
+    public function testNullVariableThrowsForARefresh(): void
+    {
+        try {
+            $this->resource->put('app://self/unbound-purge-writer', ['tag' => null]);
+            $this->fail('PurgeNotExpandable expected');
+        } catch (PurgeNotExpandable $e) {
+            $this->assertSame("#[Refresh(uri: 'app://self/tag-page?id={tag}')]", $e->declaration);
+            $this->assertSame(['tag'], $e->missing);
+        }
+    }
+
+    public function testVariableSetInTheBodyIsExpanded(): void
+    {
+        $this->resource->get('app://self/tag-page', ['id' => 'a']);
+
+        $this->resource->patch('app://self/unbound-purge-writer', ['id' => 'a']);
+
+        $this->assertSame(['v' => 'a:1:v2'], $this->resource->get('app://self/tag-page', ['id' => 'a'])->body);
     }
 }

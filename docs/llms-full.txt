@@ -107,6 +107,8 @@ public function onDelete(int $id): static { ... }
 
 A `#[Refresh]`/`#[Purge]` template must carry every required `onGet()` parameter of the resource it names, under its own name or its snake_case form (`user_id` for `$userId`). Otherwise the write throws `TemplateLacksRequiredParameter` before it runs.
 
+A variable outside `{?…}` and `{&…}` needs a value, from the body the write returns or from its query; without one, or with null, the write throws `PurgeNotExpandable` after it has run, and nothing is purged. A variable in `{?…}` without a value is left out of the URI, as a request leaves out a default-valued parameter.
+
 A list given to an exploded query variable (`?id={ids*}`, `{?id*}`) names one URI per element, and several lists name every combination; an empty list names none. In `{?id*}` the keys come from the value, so the required-parameter check does not apply to it.
 
 ```php

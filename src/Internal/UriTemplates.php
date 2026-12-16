@@ -115,6 +115,33 @@ final readonly class UriTemplates
         return $variables;
     }
 
+    /**
+     * The variables without a value outside `{?…}` and `{&…}`, where they would expand to an empty string
+     *
+     * @param array<array-key, mixed> $values
+     *
+     * @return list<string>
+     */
+    public function unbound(string $template, array $values): array
+    {
+        preg_match_all(self::EXPRESSION, $template, $matches, PREG_SET_ORDER);
+        $unbound = [];
+        foreach ($matches as [, $operator, $expression]) {
+            if ($operator === '?' || $operator === '&') {
+                continue;
+            }
+
+            foreach (explode(',', $expression) as $spec) {
+                $variable = (string) preg_replace(self::MODIFIER, '', $spec);
+                if (! isset($values[$variable])) {
+                    $unbound[] = $variable;
+                }
+            }
+        }
+
+        return array_values(array_unique($unbound));
+    }
+
     /** @return list<string> the exploded query variables (`{?id*}`, `?id={ids*}`) */
     public function explodedQueryNames(string $template): array
     {
