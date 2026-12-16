@@ -43,7 +43,11 @@ interface ResourceStorageInterface
 
     public function getDonut(AbstractUri $uri): ResourceDonut|null;
 
-    /** @param list<string> $headerKeys */
+    /**
+     * Stores the donut as is; getDonut() returns it unchanged. Its content is internal to this package.
+     *
+     * @param list<string> $headerKeys
+     */
     public function saveDonut(AbstractUri $uri, ResourceDonut $donut, int|null $ttl, array $headerKeys): bool;
 
     /**
