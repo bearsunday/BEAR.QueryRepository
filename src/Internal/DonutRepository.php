@@ -105,12 +105,22 @@ final readonly class DonutRepository implements DonutRepositoryInterface
     private function write(ResourceObject $ro, bool $isPage, int|null $ttl, int|null $sMaxAge): bool
     {
         $keys = $this->dependencyCollector->begin($this->cacheTags->own($ro));
-        $this->dependencyCollector->materials($ro, $keys);
+
+        return $this->dependencyCollector->materials($ro, $keys, fn (): bool => $this->save($ro, $keys, $isPage, $ttl, $sMaxAge));
+    }
+
+    private function save(ResourceObject $ro, Dependencies $keys, bool $isPage, int|null $ttl, int|null $sMaxAge): bool
+    {
         $this->log->event(new PutDonutContext((string) $ro->uri, $ttl, $sMaxAge));
         $templateTags = $this->cacheTags->tags($ro)->toArray();
         // A renderer per write isolates hole views across requests and coroutines
         $renderer = $this->rendererProvider->get();
         $donut = ResourceDonut::create($ro, $renderer, $keys, $sMaxAge, $isPage)->withStorageState($ttl, $templateTags);
+        $notRead = $keys->firstNotRead();
+        if ($notRead !== null) {
+            $this->dependencyCollector->forbidSharing($ro, $notRead);
+        }
+
         $storability = $this->declaredCacheControl->storability($ro);
         $keys->addTo($ro);
         $this->cacheTags->tagHeader($ro);
@@ -156,8 +166,19 @@ final readonly class DonutRepository implements DonutRepositoryInterface
 
         $this->log->event(new CacheHitContext('donut'));
         $this->log->event(new RefreshDonutContext((string) $ro->uri));
-        $donut->refresh($this->resource, $ro, $this->dependencyCollector->begin(new TagSet()));
+        $dependencies = $this->dependencyCollector->begin(new TagSet());
+        $donut->refresh($this->resource, $ro, $dependencies);
         $this->cacheTags->tagHeader($ro);
+        $notRead = $dependencies->firstNotRead();
+        if ($notRead !== null) {
+            $this->dependencyCollector->forbidSharing($ro, $notRead);
+            $this->headerSetter->template($ro, Storability::Unstorable);
+            $this->logCdnHeaders($ro);
+            $this->log->event(new PutSkippedContext((string) $ro->uri, 'unstorable'));
+
+            return $ro;
+        }
+
         if (! $donut->isPage) {
             $this->logCdnHeaders($ro);
             $this->log->event(new PutSkippedContext((string) $ro->uri, 'not-cacheable'));

@@ -22,7 +22,6 @@ use BEAR\QueryRepository\Log\Context\SaveDonutViewContext;
 use BEAR\QueryRepository\Log\Context\SaveValueContext;
 use BEAR\QueryRepository\Log\Context\SaveViewContext;
 use BEAR\QueryRepository\Log\PoolErrorLogger;
-use BEAR\QueryRepository\Log\TopLevelLogger;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\AbstractUri;
@@ -30,6 +29,7 @@ use BEAR\Resource\Uri;
 use FakeVendor\HelloWorld\Resource\Page\Index;
 use Koriym\SemanticLogger\AbstractContext;
 use Koriym\SemanticLogger\NullSemanticLogger;
+use Koriym\SemanticLogger\SemanticLogger;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use Override;
 use PHPUnit\Framework\TestCase;
@@ -409,7 +409,7 @@ class ResourceStorageTest extends TestCase
 
     public function testTopLevelInvalidateScopeHoldsThePoolErrorAndClosesWhenThePoolThrows(): void
     {
-        $logger = new TopLevelLogger();
+        $logger = new SemanticLogger();
         $poolLogger = new PoolErrorLogger($logger);
         $pool = $this->createStub(TagAwareAdapterInterface::class);
         $pool->method('invalidateTags')->willReturnCallback(static function () use ($poolLogger): never {

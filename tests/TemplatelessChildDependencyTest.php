@@ -18,8 +18,8 @@ use const E_USER_WARNING;
 /** A #[Cacheable] child that has no template cannot be rendered under an HTML renderer: its parent still depends on it */
 class TemplatelessChildDependencyTest extends TestCase
 {
-    private const CHILD = 'page://self/dep/child-c';
-    private const CHILD_TAG = '_dep_child-c_';
+    private const string CHILD = 'page://self/dep/child-c';
+    private const string CHILD_TAG = '_dep_child-c_';
 
     public function testTheChildIsStoredWithNoView(): void
     {

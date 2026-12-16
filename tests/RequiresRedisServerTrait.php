@@ -26,8 +26,8 @@ use function substr_count;
  */
 trait RequiresRedisServerTrait
 {
-    private const REDIS_DEFAULT_HOST = '127.0.0.1';
-    private const REDIS_DEFAULT_PORT = 6379;
+    private const string REDIS_DEFAULT_HOST = '127.0.0.1';
+    private const int REDIS_DEFAULT_PORT = 6379;
 
     /** Redis server as `{host}:{port}`, so a dev box or a CI service can point elsewhere */
     private static function redisServer(): string

@@ -94,7 +94,7 @@ class CacheDependencyCollectorTest extends TestCase
         $keys = $this->dependencies($parent->uri);
 
         $collector = $this->injector->getInstance(CacheDependencyCollector::class);
-        $collector->materials($parent, $keys);
+        $collector->materials($parent, $keys, static fn (): bool => true);
 
         $this->assertSame(0, $invoker->calls);
         $this->assertSame('_material_ grp-_material_ material-data', $parent->headers[Header::SURROGATE_KEY]);

@@ -17,8 +17,8 @@ use stdClass;
  */
 final class CdnHeadersContext extends AbstractContext implements JsonSerializable
 {
-    public const TYPE = 'cdn_headers';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/cdn_headers.json';
+    public const string TYPE = 'cdn_headers';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/cdn_headers.json';
 
     /**
      * @param array<string, string> $headers

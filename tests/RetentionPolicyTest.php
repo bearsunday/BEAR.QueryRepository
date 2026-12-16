@@ -9,6 +9,7 @@ use BEAR\QueryRepository\Log\Context\CacheHitContext;
 use BEAR\QueryRepository\Log\Context\CacheMissContext;
 use BEAR\QueryRepository\Log\Context\CommandContext;
 use BEAR\QueryRepository\Log\Context\CommandResultContext;
+use BEAR\QueryRepository\Log\Context\DependencyNotReadContext;
 use BEAR\QueryRepository\Log\Context\GetContext;
 use BEAR\QueryRepository\Log\Context\InvalidateContext;
 use BEAR\QueryRepository\Log\Context\ManualPurgeContext;
@@ -17,9 +18,9 @@ use BEAR\QueryRepository\Log\Context\PreWriteCleanupContext;
 use BEAR\QueryRepository\Log\Context\PutSkippedContext;
 use BEAR\QueryRepository\Log\Context\SaveValueContext;
 use BEAR\QueryRepository\Log\KeepMutationsAndFailures;
-use BEAR\QueryRepository\Log\TopLevelLogger;
 use Koriym\SemanticLogger\CloseEntry;
 use Koriym\SemanticLogger\LogJson;
+use Koriym\SemanticLogger\SemanticLogger;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use PHPUnit\Framework\TestCase;
 
@@ -38,7 +39,7 @@ class RetentionPolicyTest extends TestCase
     protected function setUp(): void
     {
         $this->policy = new KeepMutationsAndFailures();
-        $this->logger = new TopLevelLogger();
+        $this->logger = new SemanticLogger();
     }
 
     public function testAHealthyReadIsDropped(): void
@@ -161,6 +162,17 @@ class RetentionPolicyTest extends TestCase
         $open = $this->logger->open(new GetContext('page://self/html/blog-posting'));
         $this->logger->event(new CacheErrorContext('page://self/html/blog-posting', 'write', 'cache server down', 'RuntimeException'));
         $this->logger->close(new CacheMissContext('view'), $open);
+        $this->assertTrue($this->policy->keeps($this->logger->flush()));
+    }
+
+    public function testAResponseLeftUnstoredByADependencyThatCannotBeReadIsKept(): void
+    {
+        // A declaration the application can fix, sent with no-store on every request until it does; the response is a 200 and nothing else records it
+        $open = $this->logger->open(new GetContext('page://self/html/blog-posting'));
+        $this->logger->event(new DependencyNotReadContext('page://self/html/blog-posting', 'app://self/article?ulid=1', 'RuntimeException: no signed-in user'));
+        $this->logger->event(new PutSkippedContext('page://self/html/blog-posting', 'unstorable'));
+        $this->logger->close(new CacheMissContext('view'), $open);
+
         $this->assertTrue($this->policy->keeps($this->logger->flush()));
     }
 

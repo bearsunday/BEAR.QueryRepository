@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Internal;
 
+use BEAR\QueryRepository\Internal\NamedParam\NamedParams;
 use BEAR\QueryRepository\UriTagInterface;
 use BEAR\Resource\ResourceObject;
 
@@ -27,11 +28,11 @@ final readonly class BaseUriTag
 
         $query = $ro->uri->query;
         $baseQuery = [];
-        foreach (OnGetParameters::of($ro)->required() as $parameter) {
-            $key = $parameter->valueKey($query);
-            if ($key !== null) {
+        foreach (NamedParams::onGet($ro)->keys as $key) {
+            $spelling = $key->spellingIn($query);
+            if ($key->isRequired && $spelling !== null) {
                 /** @psalm-suppress MixedAssignment */
-                $baseQuery[$key] = $query[$key];
+                $baseQuery[$spelling] = $query[$spelling];
             }
         }
 

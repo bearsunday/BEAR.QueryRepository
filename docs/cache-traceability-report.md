@@ -47,7 +47,7 @@ The previous log was a flat op-string format (`RepositoryLoggerInterface`). The 
 
 ## 4. Enforcement layers defending the claims
 
-1. **Schema validation** — every test flush is validated against the published schemas with diagnostics treated as failures (`failOnDiagnostics`); a logging-protocol regression fails the suite even though the logger never throws
+1. **Schema validation** — every test flush is validated against the published schemas with diagnostics treated as failures; a logging-protocol regression fails the suite even though the logger never throws
 2. **Self-verifying demos** — four scripts (`run.php` / `run-dependency.php` / `run-donut.php` / `run-degraded.php`) print the session tree and JSON and validate offline, exiting non-zero on any violation
 3. **Vocabulary closure** — `DemoLogCoverageTest` (6 tests / 22 assertions) requires every context class, every schema enum value, both `saved` outcomes per save context, and all `command.source` producers to appear in demo output; an undemonstrated context cannot ship
 4. **Sequence pins** — the exact event order of the donut writes is asserted, so any added or removed emission is a reviewed change

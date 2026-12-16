@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Log\Context\GetContext;
 use BEAR\QueryRepository\Log\LogFileWriter;
 use BEAR\QueryRepository\Log\LogFlush;
-use BEAR\QueryRepository\Log\TopLevelLogger;
 use BEAR\RepositoryModule\Annotation\CacheLog;
 use FilesystemIterator;
 use Koriym\SemanticLogger\NullSemanticLogger;
+use Koriym\SemanticLogger\SemanticLogger;
 use Koriym\SemanticLogger\SemanticLoggerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -113,9 +114,20 @@ class LogFlushTest extends TestCase
     public function testAnEmptySessionIsNotWritten(): void
     {
         // Nothing was recorded: a file would claim the request had no cache activity to show
-        (new LogFlush(new LogFileWriter($this->logDir)))->flush(new TopLevelLogger());
+        (new LogFlush(new LogFileWriter($this->logDir)))->flush(new SemanticLogger());
 
         $this->assertFalse(is_dir($this->logDir));
+    }
+
+    public function testAFlushLeavesTheLoggerAtTheTopLevel(): void
+    {
+        $logger = new SemanticLogger();
+        $logger->open(new GetContext('page://self/unclosed'));
+
+        (new LogFlush(new LogFileWriter($this->logDir)))->flush($logger);
+
+        $this->assertStringContainsString('unclosed_at_flush', (string) file_get_contents($this->logDir . '/' . LogFileWriter::LATEST));
+        $this->assertTrue($logger->isTopLevel(), 'the scope left open does not reach the next session');
     }
 
     public function testAWriterThatThrowsDoesNotChangeHowTheRequestEnded(): void
@@ -150,7 +162,7 @@ class LogFlushTest extends TestCase
     {
         $logger = $this->injector()->getInstance(SemanticLoggerInterface::class, CacheLog::class);
 
-        $this->assertInstanceOf(TopLevelLogger::class, $logger);
+        $this->assertInstanceOf(SemanticLogger::class, $logger);
         $this->assertSame($logger, $this->injector()->getInstance(SemanticLoggerInterface::class, CacheLog::class));
     }
 

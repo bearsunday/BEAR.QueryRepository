@@ -19,7 +19,7 @@ use Symfony\Component\Cache\Exception\InvalidArgumentException;
 final class StorageRedisDsnModuleLazyTest extends TestCase
 {
     /** A closed port: connection refused at once, no service to install. */
-    private const UNREACHABLE = 'redis://127.0.0.1:1';
+    private const string UNREACHABLE = 'redis://127.0.0.1:1';
 
     public function testThePoolIsBuiltWithoutReachingTheStore(): void
     {

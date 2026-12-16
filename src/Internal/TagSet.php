@@ -35,6 +35,23 @@ final readonly class TagSet
         return new self(isset($headers[Header::SURROGATE_KEY]) ? explode(' ', $headers[Header::SURROGATE_KEY]) : []);
     }
 
+    /**
+     * The keys of a stored response: AkamaiModule stores those of a page under Edge-Cache-Tag
+     *
+     * @param array<string, string> $headers
+     */
+    public static function ofStored(array $headers): self
+    {
+        $keys = [];
+        foreach (HeaderSetter::CDN_KEY_HEADERS as $name) {
+            if (isset($headers[$name])) {
+                $keys = [...$keys, ...explode(' ', $headers[$name])];
+            }
+        }
+
+        return new self($keys);
+    }
+
     /** Keys already in the header stay first. Nothing is written when there is no key at all. */
     public function addTo(ResourceObject $ro): void
     {

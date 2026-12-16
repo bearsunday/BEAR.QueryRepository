@@ -13,8 +13,8 @@ use Koriym\SemanticLogger\AbstractContext;
  */
 final class PoolErrorContext extends AbstractContext
 {
-    public const TYPE = 'pool_error';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/pool_error.json';
+    public const string TYPE = 'pool_error';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/pool_error.json';
 
     /** @param 'read'|'write'|'unknown' $operation */
     public function __construct(

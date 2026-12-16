@@ -14,7 +14,7 @@ use function sprintf;
 /** @internal */
 final class FastlyCacheControlHeaderSetter implements CdnCacheControlHeaderSetterInterface
 {
-    public const CDN_CACHE_CONTROL_HEADER = Header::SURROGATE_CONTROL;
+    public const string CDN_CACHE_CONTROL_HEADER = Header::SURROGATE_CONTROL;
 
     #[Override]
     public function __invoke(ResourceObject $ro, int|null $sMaxAge): void

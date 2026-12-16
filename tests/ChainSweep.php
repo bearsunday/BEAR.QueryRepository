@@ -69,10 +69,10 @@ use function unlink;
  */
 final class ChainSweep
 {
-    public const TOPS = ['value' => 'Cacheable', 'response' => 'CacheableResponse', 'donut' => 'DonutCache'];
-    private const NAMESPACE = 'FakeVendor\Sweep';
-    private const USES = ['embed', 'cast', 'read'];
-    private const MAX_DEPTH = 4;
+    public const array TOPS = ['value' => 'Cacheable', 'response' => 'CacheableResponse', 'donut' => 'DonutCache'];
+    private const string NAMESPACE = 'FakeVendor\Sweep';
+    private const array USES = ['embed', 'cast', 'read'];
+    private const int MAX_DEPTH = 4;
 
     /** The version the generated leaves show */
     public static int $version = 1;

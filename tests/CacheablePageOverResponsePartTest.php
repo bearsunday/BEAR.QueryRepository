@@ -27,13 +27,13 @@ use function explode;
  */
 class CacheablePageOverResponsePartTest extends TestCase
 {
-    private const PAGE = 'page://self/html/cacheable-over-response-part';
-    private const PART = 'page://self/html/response-part';
-    private const CHILD = 'app://self/versioned-leaf';
-    private const PAGE_OVER_UNCACHED = 'page://self/html/cacheable-over-response-part-over-uncached-leaf';
-    private const PART_OVER_UNCACHED = 'page://self/html/response-part-over-uncached-leaf';
-    private const PAGE_OVER_DONUT = 'page://self/html/cacheable-over-donut-part';
-    private const DONUT_PART = 'page://self/html/donut-part';
+    private const string PAGE = 'page://self/html/cacheable-over-response-part';
+    private const string PART = 'page://self/html/response-part';
+    private const string CHILD = 'app://self/versioned-leaf';
+    private const string PAGE_OVER_UNCACHED = 'page://self/html/cacheable-over-response-part-over-uncached-leaf';
+    private const string PART_OVER_UNCACHED = 'page://self/html/response-part-over-uncached-leaf';
+    private const string PAGE_OVER_DONUT = 'page://self/html/cacheable-over-donut-part';
+    private const string DONUT_PART = 'page://self/html/donut-part';
 
     private ResourceInterface $resource;
     private QueryRepositoryInterface $repository;

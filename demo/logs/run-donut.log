@@ -32,9 +32,8 @@ purge's tags must reach to drop the page at the edge.
 === Cache Log Tree ===
 get uri=page://self/html/blog-posting
 ├── uri: page://self/html/blog-posting
-├── cache_miss layer=donut durationMs=[volatile] [event]
-│   ├── layer: donut
-│   └── durationMs: [volatile]
+├── cache_miss layer=donut [event]
+│   └── layer: donut
 ├── dependency_skipped parent=page://self/html/blog-posting child=page://self/html/comment reason=no_body [event]
 │   ├── parent: page://self/html/blog-posting
 │   ├── child: page://self/html/comment
@@ -57,8 +56,10 @@ get uri=page://self/html/blog-posting
 │   └── close cache_miss
 │       ├── layer: resource
 │       └── durationMs: [volatile]
-├── cdn_headers uri=page://self/html/blog-posting surrogateKeys=[blog-posting-page, _html_blog-posting_ +4 items] [event]
+├── cdn_headers uri=page://self/html/blog-posting headers=[CDN-Cache-Control, Surrogate-Key] surrogateKeys=[blog-posting-page, _html_blog-posting_ +4 items] [event]
 │   ├── uri: page://self/html/blog-posting
+│   ├── headers.CDN-Cache-Control: max-age=10, stale-while-revalidate=10
+│   ├── headers.Surrogate-Key: blog-posting-page _html_blog-posting_ grp-_html_blog-posting_ _html_comment_ grp-_html_comment_ comment01
 │   ├── surrogateKeys[0]: blog-posting-page
 │   ├── surrogateKeys[1]: _html_blog-posting_
 │   ├── surrogateKeys[2]: grp-_html_blog-posting_
@@ -100,9 +101,8 @@ manual_purge uri=page://self/html/comment
     └── result: purged
 get uri=page://self/html/blog-posting
 ├── uri: page://self/html/blog-posting
-├── cache_hit layer=donut durationMs=[volatile] [event]
-│   ├── layer: donut
-│   └── durationMs: [volatile]
+├── cache_hit layer=donut [event]
+│   └── layer: donut
 ├── refresh_donut uri=page://self/html/blog-posting [event]
 │   └── uri: page://self/html/blog-posting
 ├── get uri=page://self/html/comment
@@ -121,8 +121,10 @@ get uri=page://self/html/blog-posting
 │   └── close cache_miss
 │       ├── layer: resource
 │       └── durationMs: [volatile]
-├── cdn_headers uri=page://self/html/blog-posting surrogateKeys=[blog-posting-page, _html_blog-posting_ +4 items] [event]
+├── cdn_headers uri=page://self/html/blog-posting headers=[CDN-Cache-Control, Surrogate-Key] surrogateKeys=[blog-posting-page, _html_blog-posting_ +4 items] [event]
 │   ├── uri: page://self/html/blog-posting
+│   ├── headers.CDN-Cache-Control: max-age=10, stale-while-revalidate=10
+│   ├── headers.Surrogate-Key: blog-posting-page _html_blog-posting_ grp-_html_blog-posting_ _html_comment_ grp-_html_comment_ comment01
 │   ├── surrogateKeys[0]: blog-posting-page
 │   ├── surrogateKeys[1]: _html_blog-posting_
 │   ├── surrogateKeys[2]: grp-_html_blog-posting_
@@ -143,9 +145,8 @@ get uri=page://self/html/blog-posting
     └── durationMs: [volatile]
 get uri=page://self/html/counter-donut
 ├── uri: page://self/html/counter-donut
-├── cache_miss layer=donut durationMs=[volatile] [event]
-│   ├── layer: donut
-│   └── durationMs: [volatile]
+├── cache_miss layer=donut [event]
+│   └── layer: donut
 ├── depends_on parent=page://self/html/counter-donut child=app://self/counter childTags=[_counter_, grp-_counter_] [event]
 │   ├── parent: page://self/html/counter-donut
 │   ├── child: app://self/counter
@@ -153,8 +154,9 @@ get uri=page://self/html/counter-donut
 │   └── childTags[1]: grp-_counter_
 ├── put_donut uri=page://self/html/counter-donut [event]
 │   └── uri: page://self/html/counter-donut
-├── cdn_headers uri=page://self/html/counter-donut surrogateKeys=[_counter_, grp-_counter_ +2 items] [event]
+├── cdn_headers uri=page://self/html/counter-donut headers=[Surrogate-Key] surrogateKeys=[_counter_, grp-_counter_ +2 items] [event]
 │   ├── uri: page://self/html/counter-donut
+│   ├── headers.Surrogate-Key: _counter_ grp-_counter_ _html_counter-donut_ grp-_html_counter-donut_
 │   ├── surrogateKeys[0]: _counter_
 │   ├── surrogateKeys[1]: grp-_counter_
 │   ├── surrogateKeys[2]: _html_counter-donut_

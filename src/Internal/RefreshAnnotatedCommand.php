@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Internal;
 
+use BEAR\QueryRepository\Internal\NamedParam\QueryKey;
 use BEAR\RepositoryModule\Annotation\Purge;
 use BEAR\RepositoryModule\Annotation\Refresh;
 use BEAR\Resource\AbstractUri;
@@ -31,7 +32,7 @@ use const PHP_URL_SCHEME;
 /** @internal */
 final readonly class RefreshAnnotatedCommand
 {
-    private const COLLECTION = 'collection';
+    private const string COLLECTION = 'collection';
 
     public function __construct(
         private ResourceInterface $resource,
@@ -93,13 +94,11 @@ final readonly class RefreshAnnotatedCommand
         $query = [];
         foreach ($invocation->getMethod()->getParameters() as $parameter) {
             $position = $parameter->getPosition();
-            if (! isset($arguments[$position])) {
-                continue;
+            if (isset($arguments[$position])) {
+                $key = QueryKey::requiredParam($parameter);
+                $query += [$key->name => $arguments[$position]];
+                $query += [$key->snakeName => $arguments[$position]];
             }
-
-            $queryParameter = new QueryParameter($parameter, false);
-            $query += [$queryParameter->name => $arguments[$position]];
-            $query += [$queryParameter->snakeName => $arguments[$position]];
         }
 
         return $query;

@@ -9,6 +9,7 @@ use BEAR\QueryRepository\Exception\UnmatchedQuery;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Sunday\Extension\Transfer\HttpCacheInterface;
 use FakeVendor\HelloWorld\Resource\App\Code;
+use FakeVendor\HelloWorld\Resource\App\InputItem;
 use FakeVendor\HelloWorld\Resource\App\RefreshDest;
 use FakeVendor\HelloWorld\Resource\App\TypedParam;
 use FakeVendor\HelloWorld\Resource\App\User;
@@ -89,6 +90,17 @@ class BehaviorTest extends TestCase
     {
         $this->expectException(UnmatchedQuery::class);
         $this->resource->put('app://self/unmatch', ['id' => 1, 'age' => 10, 'name' => 'Sunday']);
+    }
+
+    public function testAWriteReplacesTheEntryOfAResourceWhoseOnGetTakesAnInput(): void
+    {
+        InputItem::$names = ['a' => 'bear'];
+        $this->resource->get('app://self/input-item', ['id' => 'a']);
+
+        $this->resource->put('app://self/input-item', ['id' => 'a', 'name' => 'kuma']);
+
+        $ro = $this->resource->get('app://self/input-item', ['id' => 'a']);
+        $this->assertSame(['id' => 'a', 'name' => 'kuma'], $ro->body);
     }
 
     public function testWriteOmittingMiddleOptionalQueryKeepsLaterOne(): void

@@ -37,9 +37,9 @@ use function time;
 final readonly class ResourceDonut
 {
     // rawurlencode()'d reference: safe from HTML autoescaping
-    private const FORMAT = '[le2:%s]';
+    private const string FORMAT = '[le2:%s]';
 
-    public const URI_REGEX = '/\[le2:([^\]]+)]/';
+    public const string URI_REGEX = '/\[le2:([^\]]+)]/';
 
     public static function placeholder(string $reference): string
     {
@@ -71,7 +71,7 @@ final readonly class ResourceDonut
 
             $dependencies->addTo($ro);
         } catch (Throwable $e) {
-            throw new CacheStoreException(previous: $e);
+            throw new CacheStoreException($e->getMessage(), 0, $e);
         }
 
         return $ro;
@@ -129,6 +129,12 @@ final readonly class ResourceDonut
     public function getStorageTags(): array
     {
         return $this->storageTags;
+    }
+
+    /** @return list<string> the URI of each request it embeds again */
+    public function holes(): array
+    {
+        return $this->composition->holes();
     }
 
     private function hashContent(string $view): string

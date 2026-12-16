@@ -9,8 +9,8 @@ use Koriym\SemanticLogger\AbstractContext;
 /** Open: a manual purge of a URI, emitted only when the purge is top-level */
 final class ManualPurgeContext extends AbstractContext
 {
-    public const TYPE = 'manual_purge';
-    public const SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/manual_purge.json';
+    public const string TYPE = 'manual_purge';
+    public const string SCHEMA_URL = 'https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/manual_purge.json';
 
     public function __construct(
         public readonly string $uri,

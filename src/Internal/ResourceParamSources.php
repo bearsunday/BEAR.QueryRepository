@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Internal;
 
+use BEAR\QueryRepository\Internal\NamedParam\NamedParams;
 use BEAR\QueryRepository\ResourceState;
 use BEAR\QueryRepository\ResourceStorageInterface;
 use BEAR\Resource\ResourceInterface;
@@ -55,15 +56,15 @@ final readonly class ResourceParamSources
         return $tags;
     }
 
-    /** @return list<string> */
-    private function uris(ResourceObject $ro): array
+    /** @return list<string> the URI of each resource read, without the fragment that names the value */
+    public function uris(ResourceObject $ro): array
     {
         if (! method_exists($ro, 'onGet')) {
             return [];
         }
 
         $uris = [];
-        foreach (OnGetParameters::of($ro)->bound() as $resourceParam) {
+        foreach (NamedParams::onGet($ro)->resourceParams as $resourceParam) {
             $uri = $resourceParam->templated === true ? uri_template($resourceParam->uri, $ro->uri->query) : $resourceParam->uri;
             $uris[explode('#', $uri, 2)[0]] = true;
         }

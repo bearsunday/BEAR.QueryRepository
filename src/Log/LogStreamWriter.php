@@ -40,7 +40,7 @@ final class LogStreamWriter implements LogWriterInterface
     #[Override]
     public function write(LogJson $log): void
     {
-        if ($log->records === []) {
+        if ($log->isEmpty()) {
             return; // nothing was recorded
         }
 

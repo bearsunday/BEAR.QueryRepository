@@ -1,0 +1,24 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://bearsunday.github.io/BEAR.QueryRepository/schemas/context/dependency_not_read.json",
+    "title": "dependency_not_read",
+    "description": "Event: the response of the parent is sent with no-store and not stored, as what the dependency depends on cannot be read. The reason is the class and message of the exception its constructor threw, or what BEAR.QueryRepository found: its onGet() reads the web context, it is being run, only its onGet() can name what an #[Embed] requests, its query lacks a required parameter, or it answered a 5xx.",
+    "type": "object",
+    "required": [
+        "parent",
+        "dependency",
+        "reason"
+    ],
+    "properties": {
+        "parent": {
+            "type": "string"
+        },
+        "dependency": {
+            "type": "string"
+        },
+        "reason": {
+            "type": "string"
+        }
+    },
+    "additionalProperties": false
+}
