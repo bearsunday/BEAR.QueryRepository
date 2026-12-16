@@ -102,6 +102,7 @@ class AdminProduct extends ResourceObject
 ```
 
 - A path-only `href` (e.g. `'/articles'`) inherits the resource's context scheme (`#[ContextScheme]`).
+- A template variable is read from the top level of the write's response body first, then from the request. A write that moves a row to another list purges the list its body names; return the previous value in the body and add a `#[Purge]` for the list it left, e.g. `#[Purge(uri: 'app://self/products?tenantId={old_tenant_id}')]`.
 - `#[Link(rel: 'collection', ...)]` also appears in HAL `_links`; if your project audits HAL links or ALPS profiles, classify `rel="collection"` accordingly.
 
 ### 3.3 `#[DependsOn(uri: ..., key: ...)]` — list depends on its rows
@@ -150,7 +151,7 @@ class BaseInfo extends ResourceObject
 ```
 
 - Calling a `#[PurgeAll]` method without `AppSurrogateKeyModule` throws `AppSurrogateKeyNotBound` before the write runs.
-- **First rollout**: entries stored *before* `AppSurrogateKeyModule` is deployed do not carry the application key and will survive `#[PurgeAll]` until they expire. Clear the server and CDN caches (or bump `CacheVersionModule`) on the initial deploy before relying on `#[PurgeAll]`.
+- **First rollout**: entries stored *before* `AppSurrogateKeyModule` is deployed do not carry the application key and will survive `#[PurgeAll]` until they expire. On the initial deploy, clear the server cache (or bump `CacheVersionModule`) and clear the CDN cache; a version bump does not reach the CDN.
 - Server-side invalidation runs automatically; CDN purging requires a bound `PurgerInterface` (e.g. `FastlyModule`), as the default `NullPurger` skips CDN calls.
 - Make sure resources carrying `#[Cacheable]`, `#[CacheableResponse]`, `#[NoHttpCache]`, `#[Purge]`, `#[PurgeAll]`, or `#[DependsOn]` are **not `final`** so Ray.Aop can weave them.
 - Never apply `#[Cacheable]` or `#[CacheableResponse]` to per-user, authenticated, or CSRF-bearing resources — mark those with `#[NoHttpCache]` instead.
@@ -167,7 +168,7 @@ class BaseInfo extends ResourceObject
 6. **Donut & JSON/HAL pages**: `CacheDependencyInterface::depends()` called inside a template render no longer tags the stored donut template (embed at top level of the body instead). JSON/HAL `#[CacheableResponse]` / `#[DonutCache]` pages store their body, which must be serializable.
 7. **Semantic log schema changes**: `command` dropped `source` (keeps `method` and `annotations`); `save_etag` and `invalidate.etagPool` were removed.
 8. **Transitive `#[DependsOn]` and `no-store`**: an entry also carries the tags of what its dependencies depend on, including a resource read through `#[ResourceParam]`, so a write to any of them invalidates it. When that cannot be read, as with a dependency whose `onGet()` takes a web context parameter such as `#[CookieParam]`, the response is sent with `Cache-Control: no-store` and is not stored. Check the `Cache-Control` of the pages you expect to be cached.
-9. **Required parameters in URI templates**: a `#[DependsOn]`, `#[Purge]`, or `#[Refresh]` template that lacks a required `onGet()` parameter of the resource it names throws `TemplateLacksRequiredParameter` when the declaration is first read: for `#[DependsOn]`, on a GET of the resource that declares it; for `#[Purge]`/`#[Refresh]`, before the write runs. A class parameter without a default and a required field of an `#[Input]` object count as required. A template whose keys come with each request, such as `{?id*}` or `{+path}`, is not checked. Add the missing parameter to the template.
+9. **Required parameters in URI templates**: a `#[DependsOn]`, `#[Purge]`, or `#[Refresh]` template that lacks a required `onGet()` parameter of the resource it names throws `TemplateLacksRequiredParameter` when the declaration is first read: for `#[DependsOn]`, on a GET of the resource that declares it; for `#[Purge]`/`#[Refresh]`, before the write runs. A class parameter without a default and a required field of an `#[Input]` object count as required. A template whose keys come with each request, such as `{?id*}` or `{+path}`, and a template whose path variable picks the resource, such as `app://self/{target}`, are not checked. Add the missing parameter to the template.
 
 ---
 

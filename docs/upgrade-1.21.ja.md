@@ -102,6 +102,7 @@ class AdminProduct extends ResourceObject
 ```
 
 - パスのみの `href`（例：`'/articles'`）にはコンテキストスキーム（`#[ContextScheme]`）が補完されます。
+- テンプレート変数は、書き込みのレスポンスの body のトップレベルから先に読まれ、なければリクエストから読まれます。行を別の一覧へ移す書き込みでは、body が指す一覧だけがパージされます。移す前の値を body に返し、元の一覧に `#[Purge]` を付けてください（例：`#[Purge(uri: 'app://self/products?tenantId={old_tenant_id}')]`）。
 - `#[Link(rel: 'collection', ...)]` は HAL の `_links` にも出力されます。リンク監査・ALPS 検証を回しているプロジェクトでは `rel="collection"` を許可対象として扱ってください。
 
 ### 3.3 `#[DependsOn(uri: ..., key: ...)]` — 一覧から各行への依存宣言
@@ -150,7 +151,7 @@ class BaseInfo extends ResourceObject
 ```
 
 - `AppSurrogateKeyModule` 未インストール時は、書き込み実行前に `AppSurrogateKeyNotBound` を投げます。
-- **初回導入時の注意**：`AppSurrogateKeyModule` を導入する前に保存済みのエントリにはアプリキーが付いていないため、`#[PurgeAll]` では消えません。初回デプロイ時にサーバ・CDN キャッシュをクリアする（または `CacheVersionModule` のバージョンを上げる）ことで古いエントリを分離してください。
+- **初回導入時の注意**：`AppSurrogateKeyModule` を導入する前に保存済みのエントリにはアプリキーが付いていないため、`#[PurgeAll]` では消えません。初回デプロイ時に、サーバのキャッシュをクリアし（または `CacheVersionModule` のバージョンを上げ）、CDN のキャッシュもクリアしてください。バージョンを上げても CDN のキャッシュは消えません。
 - サーバ側キャッシュは自動無効化されますが、CDN パージには `PurgerInterface` の束縛（`FastlyModule` 等）が必要です（デフォルトの `NullPurger` は CDN パージをスキップします）。
 - `#[Cacheable]` / `#[CacheableResponse]` / `#[NoHttpCache]` / `#[Purge]` / `#[PurgeAll]` / `#[DependsOn]` を付けるリソースクラスは、Ray.Aop が織れるよう **`final` を付けないでください**。
 - ユーザー別・認証済み・CSRF トークンを含むリソースには絶対に `#[Cacheable]` / `#[CacheableResponse]` を付けず、`#[NoHttpCache]` を付けてください。
@@ -167,7 +168,7 @@ class BaseInfo extends ResourceObject
 6. **ドーナツと JSON/HAL ページ**：テンプレート描画中の `CacheDependencyInterface::depends()` はドーナツテンプレートにタグ付けされなくなりました（依存は `body` トップレベルに埋め込んでください）。JSON/HAL 配下の `#[CacheableResponse]` / `#[DonutCache]` は `body` をシリアライズ保存するため、シリアライズ不能オブジェクトを含めないでください。
 7. **セマンティックログスキーマ**：`command` から `source` が削除（`method` と `annotations` のみ）、`save_etag` と `invalidate.etagPool` が削除されました。
 8. **`#[DependsOn]` の連鎖と `no-store`**：エントリは、依存先がさらに依存するもののタグも持ち（`#[ResourceParam]` で読んだリソースを含む）、そのどれへの書き込みでも無効化されます。それを読めないとき、たとえば依存先の `onGet()` が `#[CookieParam]` のような Web コンテキストの引数を取るときは、レスポンスに `Cache-Control: no-store` が付き、保存されません。キャッシュされるはずのページの `Cache-Control` を確かめてください。
-9. **URI テンプレートの必須パラメータ**：`#[DependsOn]` / `#[Purge]` / `#[Refresh]` のテンプレートに、指定するリソースの必須 `onGet()` 引数が欠けていると、宣言を最初に読んだときに `TemplateLacksRequiredParameter` が投げられます。`#[DependsOn]` では宣言したリソースの GET で、`#[Purge]` / `#[Refresh]` では書き込みの実行前です。既定値のないクラス型の引数と、`#[Input]` オブジェクトの必須フィールドも必須に含まれます。`{?id*}` や `{+path}` のように、キーがリクエストごとに決まるテンプレートは検査されません。欠けている引数をテンプレートに足してください。
+9. **URI テンプレートの必須パラメータ**：`#[DependsOn]` / `#[Purge]` / `#[Refresh]` のテンプレートに、指定するリソースの必須 `onGet()` 引数が欠けていると、宣言を最初に読んだときに `TemplateLacksRequiredParameter` が投げられます。`#[DependsOn]` では宣言したリソースの GET で、`#[Purge]` / `#[Refresh]` では書き込みの実行前です。既定値のないクラス型の引数と、`#[Input]` オブジェクトの必須フィールドも必須に含まれます。`{?id*}` や `{+path}` のようにキーがリクエストごとに決まるテンプレートと、`app://self/{target}` のようにパスの変数がリソースを決めるテンプレートは検査されません。欠けている引数をテンプレートに足してください。
 
 ---
 
