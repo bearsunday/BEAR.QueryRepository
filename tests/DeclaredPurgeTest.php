@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use BEAR\QueryRepository\Exception\CacheStoreException;
 use BEAR\QueryRepository\Exception\PurgeNotExpandable;
 use BEAR\Resource\ResourceInterface;
 use FakeVendor\HelloWorld\Resource\App\ArgumentPurgeWriter;
@@ -13,6 +14,7 @@ use FakeVendor\HelloWorld\Resource\App\TagPage;
 use FakeVendor\HelloWorld\Resource\App\UnboundPurgePage;
 use FakeVendor\HelloWorld\Resource\App\UnboundPurgeWriter;
 use PHPUnit\Framework\TestCase;
+use Ray\Di\AbstractModule;
 use Ray\Di\Injector;
 
 /** A #[Purge] written with strings reaches the entries it names */
@@ -135,6 +137,21 @@ class DeclaredPurgeTest extends TestCase
 
         $this->assertSame(['v' => 'x:v2'], $this->resource->get('app://self/unbound-purge-page', ['id' => 'x'])->body);
         $this->assertSame(['v' => 'x:1:v2'], $this->resource->get('app://self/tag-page', ['id' => 'x'])->body);
+    }
+
+    public function testCacheStoreFailureOfTheSameWriteIsThrownFirst(): void
+    {
+        $module = ModuleFactory::getInstance('FakeVendor\HelloWorld');
+        $module->override(new class extends AbstractModule {
+            protected function configure(): void
+            {
+                $this->bind(PurgerInterface::class)->to(FakeThrowingPurger::class);
+            }
+        });
+        $resource = (new Injector($module, __DIR__ . '/tmp'))->getInstance(ResourceInterface::class);
+
+        $this->expectException(CacheStoreException::class);
+        $resource->put('app://self/unbound-purge-page', ['id' => 'x']);
     }
 
     public function testNullVariableThrowsForARefresh(): void

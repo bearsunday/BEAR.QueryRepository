@@ -92,12 +92,12 @@ final readonly class CommandInterceptor implements MethodInterceptor
 
         $this->command->refresh($targets->refresh);
 
-        if ($targets->notExpandable !== null) {
-            throw $targets->notExpandable;
-        }
-
         if ($failure !== null) {
             throw $failure;
+        }
+
+        if ($targets->notExpandable !== null) {
+            throw $targets->notExpandable;
         }
     }
 
