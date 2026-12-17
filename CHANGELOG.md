@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Requires PHP 8.3 or later.
 - Requires `koriym/semantic-logger` 0.12 (`^0.12`); custom loggers opt into manual-call scope rooting with `Koriym\SemanticLogger\TopLevelAwareInterface`. `Log\TopLevelAwareInterface` extends it and is deprecated, so a logger implementing it works as before. `LogJson::$records` is private in 0.12; a custom `RetentionPolicyInterface` or `LogWriterInterface` reads `isEmpty()` or `toArray()`.
 - **Behaviour change**: a `#[DependsOn]` template that lacks a required `onGet()` parameter of the resource it names throws `TemplateLacksRequiredParameter` when the declaration is first read; a `#[Purge]` or `#[Refresh]` template also throws it when it lacks a class parameter without a default or a required `#[Input]` field. Add the parameter to the template.
+- **Behaviour change**: a `#[Purge]` or `#[Refresh]` variable in `{x}` or `{+x}` that has no value in the body or the request throws `PurgeNotExpandable` after the write and the other purges, where it expanded to an empty string. Set the value in the body, or write the parameter as `{?key}`, which is left out of the URI without a value.
 
 ### Fixed
 - A write to a stored resource whose `onGet()` takes an `#[Input]` object reads the GET query from that object's `#[Input]` fields, so the write replaces the stored entry; it threw `UnmatchedQuery`.

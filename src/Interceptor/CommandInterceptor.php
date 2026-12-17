@@ -95,6 +95,10 @@ final readonly class CommandInterceptor implements MethodInterceptor
         if ($failure !== null) {
             throw $failure;
         }
+
+        if ($targets->notExpandable !== null) {
+            throw $targets->notExpandable;
+        }
     }
 
     /** The resource the write was sent to, cloned before the handler runs; null without a URI or onGet() */

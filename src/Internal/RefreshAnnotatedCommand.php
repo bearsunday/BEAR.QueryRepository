@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository\Internal;
 
+use BEAR\QueryRepository\Exception\PurgeNotExpandable;
 use BEAR\QueryRepository\Internal\NamedParam\QueryKey;
 use BEAR\RepositoryModule\Annotation\Purge;
 use BEAR\RepositoryModule\Annotation\Refresh;
@@ -24,6 +25,7 @@ use function is_array;
 use function is_string;
 use function method_exists;
 use function parse_url;
+use function sprintf;
 use function str_starts_with;
 use function uri_template;
 
@@ -51,14 +53,22 @@ final readonly class RefreshAnnotatedCommand
         /** @var AbstractUri|null $uri a resource object taken from the injector has none */
         $uri = $ro->uri;
         $query = $uri === null ? $this->passedArguments($invocation) : $uri->query;
+        $values = (is_array($ro->body) ? $ro->body : []) + $query;
         $purge = [];
         $refresh = [];
+        $notExpandable = null;
         foreach ($invocation->getMethod()->getAnnotations() as $annotation) {
             if (! $annotation instanceof Purge && ! $annotation instanceof Refresh) {
                 continue;
             }
 
-            $uris = array_map(static fn (string $uri): Uri => new Uri($uri), $this->uris($ro, $annotation->uri, $query));
+            $missing = $this->uriTemplates->unbound($annotation->uri, $values);
+            if ($missing !== []) {
+                $notExpandable ??= $this->notExpandable($invocation, $annotation, $missing);
+                continue;
+            }
+
+            $uris = array_map(static fn (string $uri): Uri => new Uri($uri), $this->uris($annotation->uri, $values));
             $purge = [...$purge, ...$uris];
             if ($annotation instanceof Refresh) {
                 $refresh = [...$refresh, ...$uris];
@@ -68,11 +78,11 @@ final readonly class RefreshAnnotatedCommand
         $target = $invocation->getThis();
         if ($target instanceof ResourceObject) {
             foreach ($this->collections($target) as $href) {
-                $purge = [...$purge, ...$this->resourceUris($this->uris($ro, $href, $query))];
+                $purge = [...$purge, ...$this->resourceUris($this->uris($href, $values))];
             }
         }
 
-        return new CommandTargets($purge, $refresh);
+        return new CommandTargets($purge, $refresh, $notExpandable);
     }
 
     /** @param list<Uri> $uris */
@@ -105,15 +115,30 @@ final readonly class RefreshAnnotatedCommand
     }
 
     /**
-     * @param array<mixed> $query
+     * @param MethodInvocation<object> $invocation
+     * @param list<string>             $missing
+     */
+    private function notExpandable(MethodInvocation $invocation, Purge|Refresh $annotation, array $missing): PurgeNotExpandable
+    {
+        $method = $invocation->getMethod();
+        $attribute = $annotation instanceof Refresh ? 'Refresh' : 'Purge';
+
+        return new PurgeNotExpandable(
+            $method->getDeclaringClass()->getName() . '::' . $method->getName(),
+            sprintf("#[%s(uri: '%s')]", $attribute, $annotation->uri),
+            $missing,
+        );
+    }
+
+    /**
+     * @param array<array-key, mixed> $values
      *
      * @return list<string>
      */
-    private function uris(ResourceObject $ro, string $template, array $query): array
+    private function uris(string $template, array $values): array
     {
-        $body = is_array($ro->body) ? $ro->body : [];
         $uris = [];
-        foreach ($this->uriTemplates->variableSets($template, $body + $query) as $variables) {
+        foreach ($this->uriTemplates->variableSets($template, $values) as $variables) {
             $uris[] = uri_template($template, $variables);
         }
 

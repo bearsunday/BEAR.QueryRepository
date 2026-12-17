@@ -10,6 +10,7 @@ use function array_is_list;
 use function array_unique;
 use function array_values;
 use function explode;
+use function in_array;
 use function is_array;
 use function preg_match_all;
 use function preg_replace;
@@ -30,6 +31,9 @@ final readonly class UriTemplates
 {
     private const string EXPRESSION = '/\{([+#.\/;?&]?)([^}]+)\}/';
     private const string MODIFIER = '/(\*|:\d+)$/';
+
+    /** The operators whose expression, without a value, leaves the literal text around it in place */
+    private const array PREFIXLESS_OPERATORS = ['', '+'];
 
     /**
      * @param array<array-key, mixed> $values
@@ -113,6 +117,33 @@ final readonly class UriTemplates
         }
 
         return $variables;
+    }
+
+    /**
+     * The variables without a value in `{x}` and `{+x}`, which expand to an empty string between the literal text
+     *
+     * @param array<array-key, mixed> $values
+     *
+     * @return list<string>
+     */
+    public function unbound(string $template, array $values): array
+    {
+        preg_match_all(self::EXPRESSION, $template, $matches, PREG_SET_ORDER);
+        $unbound = [];
+        foreach ($matches as [, $operator, $expression]) {
+            if (! in_array($operator, self::PREFIXLESS_OPERATORS, true)) {
+                continue;
+            }
+
+            foreach (explode(',', $expression) as $spec) {
+                $variable = (string) preg_replace(self::MODIFIER, '', $spec);
+                if (! isset($values[$variable])) {
+                    $unbound[] = $variable;
+                }
+            }
+        }
+
+        return array_values(array_unique($unbound));
     }
 
     /** @return list<string> the exploded query variables (`{?id*}`, `?id={ids*}`) */
