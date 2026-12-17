@@ -5,21 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Added
-- A response sent with `no-store` because what a `#[DependsOn]`, `#[ResourceParam]` or `#[Embed]` target depends on cannot be read records `dependency_not_read` with that target and the reason, such as the class and message of the exception raised while creating it. `KeepMutationsAndFailures` keeps it.
+## [1.22.0] - 2026-12-17
 
 ### Changed
 - Requires PHP 8.3 or later.
 - Requires `koriym/semantic-logger` 0.12 (`^0.12`); custom loggers opt into manual-call scope rooting with `Koriym\SemanticLogger\TopLevelAwareInterface`. `Log\TopLevelAwareInterface` extends it and is deprecated, so a logger implementing it works as before. `LogJson::$records` is private in 0.12; a custom `RetentionPolicyInterface` or `LogWriterInterface` reads `isEmpty()` or `toArray()`.
-- **Behaviour change**: a `#[DependsOn]` template that lacks a required `onGet()` parameter of the resource it names throws `TemplateLacksRequiredParameter` when the declaration is first read; a `#[Purge]` or `#[Refresh]` template also throws it when it lacks a class parameter without a default or a required `#[Input]` field. Add the parameter to the template.
 - **Behaviour change**: a `#[Purge]` or `#[Refresh]` variable in `{x}` or `{+x}` that has no value in the body or the request throws `PurgeNotExpandable` after the write and the other purges, where it expanded to an empty string. Set the value in the body, or write the parameter as `{?key}`, which is left out of the URI without a value.
 
-### Fixed
-- A write to a stored resource whose `onGet()` takes an `#[Input]` object reads the GET query from that object's `#[Input]` fields, so the write replaces the stored entry; it threw `UnmatchedQuery`.
-
-## [1.21.0] - 2026-12-07
+## [1.21.0] - 2026-12-17
 
 ### Added
 - `#[PurgeAll]` on a write method invalidates the application key of `AppSurrogateKeyModule` after a response below 400 on the server, and is recorded in the `command` log scope. The CDN purge needs a bound `PurgerInterface`, such as the one from `FastlyModule`; the default `NullPurger` skips it. Without `AppSurrogateKeyModule` the write throws `AppSurrogateKeyNotBound` before it runs.
@@ -30,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `purge_skipped` log entry (fields `uri`, the write's URI without its query, and `reason`, `unmatched_query`), recorded when a write on a resource without a cache attribute cannot address its own key because its query lacks a required `onGet()` parameter.
 - `AppSurrogateKeyModule($key)` adds the key to every entry this package stores and, as the first key, to the `Surrogate-Key` of each response it stores or writes as a donut, so invalidating the key on the server and at the CDN clears the whole application; a CDN that ignores the keys past a length limit (Fastly: 16,384 bytes) still reads it. Install it before or after `QueryRepositoryModule`.
 - `#[DependsOn(uri: ..., key: ...)]`: `key` names the rows in the body `onGet()` returns, so `#[DependsOn(uri: 'app://self/article?id={id}', key: 'articles')]` with `$this->body['articles'] = [['id' => 1, ...], ['id' => 2, ...]]` depends on `?id=1` and `?id=2`; a row that lacks the variable is skipped, an empty list names no URI, a variable no row holds is read from the body's top level, then from the arguments, and rows that hold none of the template's variables throw `DependsOnNotExpandable`. A body or row list that can be read only once, such as a `Generator`, is left in the body as an `ArrayIterator` with every row, under the keys it yielded unless a key repeats, as with `yield from`, which leaves a list.
+- A response sent with `no-store` because what a `#[DependsOn]`, `#[ResourceParam]` or `#[Embed]` target depends on cannot be read records `dependency_not_read` with that target and the reason, such as the class and message of the exception raised while creating it. `KeepMutationsAndFailures` keeps it.
 
 ### Changed
 - Reorganized `src/` so public API types remain at the top level, top-level public `*Module` classes live in `src/Module/` (keeping the `BEAR\QueryRepository` namespace via PSR-4 for full BC; CDN modules `FastlyModule` and `AkamaiModule` remain in `src/Cdn/` under `BEAR\QueryRepository\Cdn`), `@internal` AOP interceptors moved to `BEAR\QueryRepository\Interceptor\*`, and `@internal` implementation classes moved to `BEAR\QueryRepository\Internal\*`.
@@ -60,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Behaviour change**: `StorageRedisDsnModule` connects to Redis on first use, so building the application, as a compile does, needs no Redis, and a store that is down is logged as `pool_error` per request instead of failing the boot. Pass `['lazy' => false]` to connect when the pool is built. The package now requires `symfony/cache` 6.4.12 or later: earlier lazy connections fail to load with ext-redis 6.3.
 - **Behaviour change**: `StorageRedisDsnModule` saves every key, tags included, with a lifetime, on a `TagAwareAdapter` over a `RedisAdapter`: Redis frees each key by expiry or eviction, no `prune()` is needed, and reading an entry takes two round trips to Redis. Set `maxmemory` with `maxmemory-policy volatile-lru` or `allkeys-lru`.
 - **Behaviour change**: binding `AdapterInterface`-`ResourceObjectPool`, in a test context for example, no longer replaces the Memcached store of `StorageMemcachedModule`; bind `TagAwareAdapterInterface`-`ResourceObjectPool` instead.
+- **Behaviour change**: a `#[DependsOn]` template that lacks a required `onGet()` parameter of the resource it names throws `TemplateLacksRequiredParameter` when the declaration is first read; a `#[Purge]` or `#[Refresh]` template also throws it when it lacks a class parameter without a default or a required `#[Input]` field. Add the parameter to the template.
 
 ### Deprecated
 - `StorageRedisDsnModule`: use `StorageRedisEnvModule` so DSN credentials are read from the environment at runtime instead of being bound with `toInstance()`.
@@ -106,6 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ResourceDonut::create()` puts the embedded requests back in `$ro->body` once a `#[CacheableResponse]` or `#[DonutCache]` page is rendered; a page stored as a template kept the internal `DonutRequest` wrappers there, which hid its holes from a later `putStatic()`/`putDonut()` of that page.
 - A direct `ResourceStorage::invalidateTags()` opens its `manual_invalidate` scope before it invalidates the pool and purges the CDN: a `pool_error` logged meanwhile is inside the scope that names the tags, and a pool that throws closes it as `failed`.
 - A write whose resource holds `$code` as a string, such as `'500'`, closes its `command` scope with the integer code; it threw a `TypeError`.
+- A write to a stored resource whose `onGet()` takes an `#[Input]` object reads the GET query from that object's `#[Input]` fields, so the write replaces the stored entry; it threw `UnmatchedQuery`.
 
 ## [1.20.2] - 2026-11-13
 
