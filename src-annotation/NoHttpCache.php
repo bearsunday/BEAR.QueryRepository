@@ -11,7 +11,7 @@ use Attribute;
  *
  * A resource stored by #[Cacheable], #[CacheableResponse] or #[DonutCache] throws UnstorableDeclaration.
  *
- * @see \BEAR\QueryRepository\HttpCacheInterceptor
+ * @see https://bearsunday.github.io/manuals/1.0/en/cache.html#do-not-cache
  */
 #[Attribute(Attribute::TARGET_CLASS)]
 final class NoHttpCache extends AbstractCacheControl

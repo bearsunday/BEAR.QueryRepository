@@ -30,7 +30,7 @@ use function sprintf;
  * `#[NoHttpCache]` tells clients not to cache. A resource stored by #[Cacheable], #[CacheableResponse] or #[DonutCache]
  * throws UnstorableDeclaration with `isPrivate` or `noStore`: this package is a shared cache.
  *
- * @see \BEAR\QueryRepository\HttpCacheInterceptor
+ * @see https://bearsunday.github.io/manuals/1.0/en/cache.html#response-headers
  */
 #[Attribute(Attribute::TARGET_CLASS)]
 final class HttpCache extends AbstractCacheControl

@@ -25,7 +25,6 @@ use Attribute;
  * ```
  *
  * @see https://bearsunday.github.io/manuals/1.0/en/cache.html#usage
- * @see \BEAR\QueryRepository\DonutCacheInterceptor
  */
 #[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_CLASS)]
 final class DonutCache
