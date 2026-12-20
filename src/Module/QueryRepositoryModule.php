@@ -18,6 +18,7 @@ use BEAR\QueryRepository\Internal\EmbeddedUris;
 use BEAR\QueryRepository\Internal\EntityTags;
 use BEAR\QueryRepository\Internal\GlobalServerContext;
 use BEAR\QueryRepository\Internal\MatchQuery;
+use BEAR\QueryRepository\Internal\ProcessRequestState;
 use BEAR\QueryRepository\Internal\PurgeAllCommand;
 use BEAR\QueryRepository\Internal\QueryRepository;
 use BEAR\QueryRepository\Internal\RefreshAnnotatedCommand;
@@ -104,6 +105,7 @@ final class QueryRepositoryModule extends AbstractModule
         $this->bind(CommandQuery::class);
         $this->bind(UnsafeMethodMatcher::class);
         $this->bind(ServerContextInterface::class)->to(GlobalServerContext::class);
+        $this->bind(RequestStateInterface::class)->to(ProcessRequestState::class)->in(Scope::SINGLETON);
         $this->bind(ReplacedEntry::class);
         $this->install(new CacheableModule());
         $this->install(new DonutCacheModule());

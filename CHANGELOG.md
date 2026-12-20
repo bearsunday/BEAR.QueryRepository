@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `RequestStateInterface` holds what the package keeps while it serves one request. A host that serves several requests at once in one process, such as a Swoole coroutine server, binds its own implementation.
+
+### Fixed
+- A host that binds `RequestStateInterface` keeps the dependencies `#[DependsOn]` reads apart for requests served at the same time in one process; sharing them left a parent stored after a write to its dependency. PHP-FPM is not affected.
+
 ## [1.22.0] - 2026-12-17
 
 ### Changed

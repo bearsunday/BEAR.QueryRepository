@@ -6,6 +6,7 @@ namespace BEAR\QueryRepository\Internal;
 
 use BEAR\QueryRepository\Exception\TemplateLacksRequiredParameter;
 use BEAR\QueryRepository\Internal\NamedParam\NamedParams;
+use BEAR\QueryRepository\RequestStateInterface;
 use BEAR\QueryRepository\ResourceDonut;
 use BEAR\QueryRepository\ResourceState;
 use BEAR\QueryRepository\ResourceStorageInterface;
@@ -38,7 +39,7 @@ use function sprintf;
  * The tag of each URI a resource's #[DependsOn] declarations expand to and each resource its #[ResourceParam] reads, and the tags that URI depends on in turn;
  * a class's declarations are read once
  *
- * @psalm-type Returned = array{ro: ResourceObject, keys: list<string>, declared: list<string>, embedded: list<string>|null}
+ * @psalm-import-type Returned from DependsOnProgress
  * @internal
  */
 final class DependsOnTags
@@ -47,13 +48,6 @@ final class DependsOnTags
 
     /** @var array<class-string, list<DependsOn>> */
     private array $onGet = [];
-
-    /** @var array<string, Returned|true> by locator, what a resource being stored returned, or true while it is run; neither is run again */
-    private array $inProgress = [];
-
-    /** @var array<string, ResourceObject> by locator, what each URI run returned */
-    private array $ran = [];
-    private int $depth = 0;
 
     /** @SuppressWarnings("PHPMD.ExcessiveParameterList") */
     public function __construct(
@@ -67,6 +61,7 @@ final class DependsOnTags
         private readonly BaseUriTag $baseUriTag,
         private readonly EmbeddedUris $embeddedUris,
         private readonly RequiredParameterCheck $requiredParameterCheck,
+        private readonly RequestStateInterface $requestState,
     ) {
     }
 
@@ -83,10 +78,10 @@ final class DependsOnTags
         }
 
         $id = $this->identityFactory->locator($ro->uri);
-        $returned = $this->inProgress[$id] ?? null;
+        $returned = $this->progress()->inProgress[$id] ?? null;
         $uris = is_array($returned) && $returned['ro'] === $ro ? $returned['declared'] : $this->fromResult($ro, $onGet);
 
-        return $this->walk(function () use ($id, $uris): TagSet {
+        return $this->progress()->walk(function () use ($id, $uris): TagSet {
             $visited = [$id => true];
 
             return new TagSet($this->tags($uris, $visited));
@@ -105,37 +100,16 @@ final class DependsOnTags
     public function storing(ResourceObject $ro, Closure $collect): mixed
     {
         $id = $this->identityFactory->locator($ro->uri);
-        $outer = $this->inProgress[$id] ?? null;
-        $this->inProgress[$id] = $this->returned($ro);
+        $progress = $this->progress();
+        $outer = $progress->inProgress[$id] ?? null;
+        $progress->inProgress[$id] = $this->returned($ro);
         try {
-            return $this->walk($collect);
+            return $progress->walk($collect);
         } finally {
             if ($outer === null) {
-                unset($this->inProgress[$id]);
+                unset($progress->inProgress[$id]);
             } else {
-                $this->inProgress[$id] = $outer;
-            }
-        }
-    }
-
-    /**
-     * A URI run during the walk is not run again until the outermost walk returns.
-     *
-     * @param Closure(): T $walk
-     *
-     * @return T
-     *
-     * @template T
-     */
-    private function walk(Closure $walk): mixed
-    {
-        $this->depth++;
-        try {
-            return $walk();
-        } finally {
-            $this->depth--;
-            if ($this->depth === 0) {
-                $this->ran = [];
+                $progress->inProgress[$id] = $outer;
             }
         }
     }
@@ -175,7 +149,7 @@ final class DependsOnTags
      */
     private function dependenciesOf(string $uri, string $id, array &$visited): array
     {
-        $inProgress = $this->inProgress[$id] ?? null;
+        $inProgress = $this->progress()->inProgress[$id] ?? null;
         if (is_array($inProgress)) {
             return [...$this->groupTag($inProgress['ro']), ...$this->dependenciesOfReturned($inProgress, $visited)];
         }
@@ -231,7 +205,7 @@ final class DependsOnTags
             return [...$this->resourceParamSources->tags($ro)->toArray(), ...$this->tags([...array_merge(...$expanded), ...$this->resourceParamSources->uris($ro), ...$embedded], $visited)];
         }
 
-        if (($this->inProgress[$id] ?? null) === true) {
+        if (($this->progress()->inProgress[$id] ?? null) === true) {
             throw new DependencyNotRead((string) $ro->uri, 'it is being run');
         }
 
@@ -260,7 +234,7 @@ final class DependsOnTags
             throw new DependencyNotRead((string) $ro->uri, sprintf("its query lacks '%s'", implode("', '", $lacking)));
         }
 
-        $ran = $this->ran[$id] ??= $this->run($id, (string) $ro->uri);
+        $ran = $this->progress()->ran[$id] ??= $this->run($id, (string) $ro->uri);
         if ($ran->code >= Code::ERROR) {
             throw new DependencyNotRead((string) $ro->uri, sprintf('it answered %d', $ran->code));
         }
@@ -305,12 +279,18 @@ final class DependsOnTags
 
     private function run(string $id, string $uri): ResourceObject
     {
-        $this->inProgress[$id] = true;
+        $progress = $this->progress();
+        $progress->inProgress[$id] = true;
         try {
             return $this->resource->get($uri);
         } finally {
-            unset($this->inProgress[$id]);
+            unset($progress->inProgress[$id]);
         }
+    }
+
+    private function progress(): DependsOnProgress
+    {
+        return $this->requestState->of(DependsOnProgress::class, static fn (): DependsOnProgress => new DependsOnProgress());
     }
 
     /**
