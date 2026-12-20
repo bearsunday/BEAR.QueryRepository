@@ -10,7 +10,7 @@ use Closure;
  * What this package keeps while it serves one request
  *
  * A host that serves several requests at once in one process, such as a Swoole coroutine server, binds its own.
- * A coroutine a request starts belongs to that request. A call made outside any request is answered too, with an object no request shares.
+ * A coroutine a request starts belongs to that request. A call made outside any request, such as at boot or from a timer, is answered too.
  */
 interface RequestStateInterface
 {
