@@ -22,13 +22,20 @@ final class DependsOnProgress
     public array $ran = [];
     private int $depth = 0;
 
-    /** The progress a coroutine started during the walk begins with: what is in progress here is not run again there */
-    public function fork(): self
-    {
-        $fork = new self();
-        $fork->inProgress = $this->inProgress;
+    /** @param self|null $ancestor the progress of the coroutine that started this one */
+    public function __construct(
+        private readonly self|null $ancestor,
+    ) {
+    }
 
-        return $fork;
+    /**
+     * What is in progress here or in an ancestor, as the ancestor has it now: a cycle that crosses coroutines ends, and nothing outlives the ancestor's walk
+     *
+     * @return Returned|true|null
+     */
+    public function inProgressOf(string $id): array|bool|null
+    {
+        return $this->inProgress[$id] ?? $this->ancestor?->inProgressOf($id);
     }
 
     /**

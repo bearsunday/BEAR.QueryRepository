@@ -77,7 +77,7 @@ final class DependsOnTags
         }
 
         $id = $this->identityFactory->locator($ro->uri);
-        $returned = $this->progress()->inProgress[$id] ?? null;
+        $returned = $this->progress()->inProgressOf($id);
         $uris = is_array($returned) && $returned['ro'] === $ro ? $returned['declared'] : $this->fromResult($ro, $onGet);
 
         return $this->progress()->walk(function () use ($id, $uris): TagSet {
@@ -148,7 +148,7 @@ final class DependsOnTags
      */
     private function dependenciesOf(string $uri, string $id, array &$visited): array
     {
-        $inProgress = $this->progress()->inProgress[$id] ?? null;
+        $inProgress = $this->progress()->inProgressOf($id);
         if (is_array($inProgress)) {
             return [...$this->groupTag($inProgress['ro']), ...$this->dependenciesOfReturned($inProgress, $visited)];
         }
@@ -204,7 +204,7 @@ final class DependsOnTags
             return [...$this->resourceParamSources->tags($ro)->toArray(), ...$this->tags([...array_merge(...$expanded), ...$this->resourceParamSources->uris($ro), ...$embedded], $visited)];
         }
 
-        if (($this->progress()->inProgress[$id] ?? null) === true) {
+        if ($this->progress()->inProgressOf($id) === true) {
             throw new DependencyNotRead((string) $ro->uri, 'it is being run');
         }
 

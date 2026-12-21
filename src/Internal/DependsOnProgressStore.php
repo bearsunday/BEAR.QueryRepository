@@ -12,7 +12,7 @@ use function is_int;
 /**
  * The DependsOnProgress of what is running: one for each Swoole coroutine, one for the process outside a coroutine
  *
- * A coroutine starts from what its nearest ancestor has in progress, so a cycle that crosses coroutines ends.
+ * A coroutine also sees what its nearest ancestor has in progress, so a cycle that crosses coroutines ends.
  *
  * @internal
  */
@@ -25,7 +25,7 @@ final class DependsOnProgressStore
 
     public function __construct()
     {
-        $this->ofProcess = new DependsOnProgress();
+        $this->ofProcess = new DependsOnProgress(null);
     }
 
     /** @psalm-suppress MixedMethodCall, MixedAssignment */
@@ -51,7 +51,7 @@ final class DependsOnProgressStore
             return $progress;
         }
 
-        $progress = $this->ofAncestor($coroutine, $cid)->fork();
+        $progress = new DependsOnProgress($this->ofAncestor($coroutine, $cid));
         $context[DependsOnProgress::class] = $progress;
 
         return $progress;
