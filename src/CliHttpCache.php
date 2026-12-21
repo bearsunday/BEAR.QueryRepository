@@ -29,16 +29,14 @@ final readonly class CliHttpCache implements HttpCacheInterface, UriScopedHttpCa
     #[Override]
     public function isNotModified(array $server): bool
     {
-        return $this->conditionalRequest->answers($this->getMethod($server))
-            && $this->conditionalRequest->isNotModified($this->getEtag($server), $server);
+        return $this->conditionalRequest->isNotModified($this->getEtag($server), $server, $this->getMethod($server));
     }
 
     /** {@inheritDoc} */
     #[Override]
     public function isNotModifiedFor(AbstractUri $uri, array $server): bool
     {
-        return $this->conditionalRequest->answers($this->getMethod($server))
-            && $this->conditionalRequest->isNotModifiedFor($uri, $this->getEtag($server));
+        return $this->conditionalRequest->isNotModifiedFor($uri, $this->getEtag($server), $this->getMethod($server));
     }
 
     /** {@inheritDoc} */

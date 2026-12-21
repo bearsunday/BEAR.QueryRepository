@@ -138,6 +138,24 @@ class NotModifiedHeadersTest extends TestCase
         $this->assertSame([], $conditionalRequest->notModifiedHeaders());
     }
 
+    /** @param class-string<HttpCache|CliHttpCache> $httpCacheClass */
+    #[DataProvider('httpCaches')]
+    public function testARefusedMethodDropsTheHeadersOfTheOneBefore(string $httpCacheClass): void
+    {
+        $conditionalRequest = new ConditionalRequest($this->storage, new CacheLogScope(new NullSemanticLogger()), new CacheFailure(new NullSemanticLogger()), new ConditionalResponse());
+        $httpCache = new $httpCacheClass($conditionalRequest);
+        $get = ['REQUEST_METHOD' => 'GET', Header::HTTP_IF_NONE_MATCH => $this->etag];
+        $post = ['REQUEST_METHOD' => 'POST', Header::HTTP_IF_NONE_MATCH => $this->etag];
+
+        $this->assertTrue($httpCache->isNotModified($get));
+        $this->assertFalse($httpCache->isNotModified($post));
+        $this->assertSame([], $conditionalRequest->notModifiedHeaders());
+
+        $this->assertTrue($httpCache->isNotModifiedFor($this->uri, $get));
+        $this->assertFalse($httpCache->isNotModifiedFor($this->uri, $post));
+        $this->assertSame([], $conditionalRequest->notModifiedHeaders());
+    }
+
     public function testAFilterThatFailsDoesNotKeepTheHeadersForALaterRequest(): void
     {
         $filter = new class implements ConditionalResponseInterface {

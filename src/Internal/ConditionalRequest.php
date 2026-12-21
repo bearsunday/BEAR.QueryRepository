@@ -29,12 +29,6 @@ final class ConditionalRequest
     ) {
     }
 
-    /** A 304 skips the resource, so any other method would lose its write; an unknown method is not refused */
-    public function answers(string|null $method): bool
-    {
-        return $method === null || in_array($method, self::NOT_MODIFIABLE_METHODS, true);
-    }
-
     /**
      * The headers of the entry that validated the last request, taken once
      *
@@ -62,21 +56,28 @@ final class ConditionalRequest
     }
 
     /**
-     * Logged as its own conditional_request scope; nothing is logged without If-None-Match
+     * Logged as its own conditional_request scope; nothing is logged without If-None-Match or for a refused method
      *
      * @param array<array-key, mixed> $server
      */
     public function isNotModified(
         string|null $ifNoneMatch,
         array $server,
+        string|null $method = null,
     ): bool {
-        return $this->answer($ifNoneMatch, null, $this->requestUri($server));
+        return $this->answer($ifNoneMatch, null, $this->requestUri($server), $method);
     }
 
     /** A validator issued for another URI does not match */
-    public function isNotModifiedFor(AbstractUri $uri, string|null $ifNoneMatch): bool
+    public function isNotModifiedFor(AbstractUri $uri, string|null $ifNoneMatch, string|null $method = null): bool
     {
-        return $this->answer($ifNoneMatch, $uri, (string) $uri);
+        return $this->answer($ifNoneMatch, $uri, (string) $uri, $method);
+    }
+
+    /** A 304 skips the resource, so any other method would lose its write; an unknown method is not refused */
+    private function answersMethod(string|null $method): bool
+    {
+        return $method === null || in_array($method, self::NOT_MODIFIABLE_METHODS, true);
     }
 
     /**
@@ -84,9 +85,9 @@ final class ConditionalRequest
      *
      * @param string $asked the URI a failed read is recorded against
      */
-    private function answer(string|null $ifNoneMatch, AbstractUri|null $uri, string $asked): bool
+    private function answer(string|null $ifNoneMatch, AbstractUri|null $uri, string $asked, string|null $method): bool
     {
-        if ($ifNoneMatch === null) {
+        if ($ifNoneMatch === null || ! $this->answersMethod($method)) {
             $this->validated = [];
 
             return false;

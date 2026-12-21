@@ -27,16 +27,14 @@ final readonly class HttpCache implements HttpCacheInterface, DeprecatedHttpCach
     #[Override]
     public function isNotModified(array $server): bool
     {
-        return $this->conditionalRequest->answers($this->method($server))
-            && $this->conditionalRequest->isNotModified($server[Header::HTTP_IF_NONE_MATCH] ?? null, $server);
+        return $this->conditionalRequest->isNotModified($server[Header::HTTP_IF_NONE_MATCH] ?? null, $server, $this->method($server));
     }
 
     /** {@inheritDoc} */
     #[Override]
     public function isNotModifiedFor(AbstractUri $uri, array $server): bool
     {
-        return $this->conditionalRequest->answers($this->method($server))
-            && $this->conditionalRequest->isNotModifiedFor($uri, $server[Header::HTTP_IF_NONE_MATCH] ?? null);
+        return $this->conditionalRequest->isNotModifiedFor($uri, $server[Header::HTTP_IF_NONE_MATCH] ?? null, $this->method($server));
     }
 
     /** @param array<array-key, mixed> $server */
