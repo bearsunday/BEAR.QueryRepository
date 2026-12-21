@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `isNotModified()`/`isNotModifiedFor()` answer `304` only to GET and HEAD. A POST, PUT, PATCH or DELETE that carried a stored ETag in `If-None-Match` was answered `304` without running, so its write was lost.
+
 ## [1.22.0] - 2026-12-17
 
 ### Changed

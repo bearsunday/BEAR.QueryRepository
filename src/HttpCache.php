@@ -13,6 +13,7 @@ use Override;
 use function header;
 use function header_remove;
 use function http_response_code;
+use function is_string;
 
 /** @psalm-suppress DeprecatedInterface */
 final readonly class HttpCache implements HttpCacheInterface, DeprecatedHttpCacheInterface, UriScopedHttpCacheInterface
@@ -26,14 +27,25 @@ final readonly class HttpCache implements HttpCacheInterface, DeprecatedHttpCach
     #[Override]
     public function isNotModified(array $server): bool
     {
-        return $this->conditionalRequest->isNotModified($server[Header::HTTP_IF_NONE_MATCH] ?? null, $server);
+        return $this->conditionalRequest->answers($this->method($server))
+            && $this->conditionalRequest->isNotModified($server[Header::HTTP_IF_NONE_MATCH] ?? null, $server);
     }
 
     /** {@inheritDoc} */
     #[Override]
     public function isNotModifiedFor(AbstractUri $uri, array $server): bool
     {
-        return $this->conditionalRequest->isNotModifiedFor($uri, $server[Header::HTTP_IF_NONE_MATCH] ?? null);
+        return $this->conditionalRequest->answers($this->method($server))
+            && $this->conditionalRequest->isNotModifiedFor($uri, $server[Header::HTTP_IF_NONE_MATCH] ?? null);
+    }
+
+    /** @param array<array-key, mixed> $server */
+    private function method(array $server): string|null
+    {
+        /** @var mixed $method */
+        $method = $server['REQUEST_METHOD'] ?? null;
+
+        return is_string($method) ? $method : null;
     }
 
     /**

@@ -29,14 +29,16 @@ final readonly class CliHttpCache implements HttpCacheInterface, UriScopedHttpCa
     #[Override]
     public function isNotModified(array $server): bool
     {
-        return $this->conditionalRequest->isNotModified($this->getEtag($server), $server);
+        return $this->conditionalRequest->answers($this->getMethod($server))
+            && $this->conditionalRequest->isNotModified($this->getEtag($server), $server);
     }
 
     /** {@inheritDoc} */
     #[Override]
     public function isNotModifiedFor(AbstractUri $uri, array $server): bool
     {
-        return $this->conditionalRequest->isNotModifiedFor($uri, $this->getEtag($server));
+        return $this->conditionalRequest->answers($this->getMethod($server))
+            && $this->conditionalRequest->isNotModifiedFor($uri, $this->getEtag($server));
     }
 
     /** {@inheritDoc} */
@@ -68,6 +70,19 @@ final readonly class CliHttpCache implements HttpCacheInterface, UriScopedHttpCa
     private function getServerKey(string $key): string
     {
         return sprintf('HTTP_%s', strtoupper(str_replace('-', '_', $key)));
+    }
+
+    /**
+     * The CLI request form (`bootstrap <method> <uri>`) carries the method as its first argument
+     *
+     * @param array<string, mixed> $server
+     */
+    private function getMethod(array $server): string|null
+    {
+        /** @psalm-suppress MixedAssignment */
+        $method = $server['argv'][1] ?? $server['REQUEST_METHOD'] ?? null; /* @phpstan-ignore-line */
+
+        return is_string($method) ? strtoupper($method) : null;
     }
 
     /** @param array<string, mixed> $server */

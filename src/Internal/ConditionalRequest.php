@@ -10,11 +10,14 @@ use BEAR\QueryRepository\ResourceStorageInterface;
 use BEAR\Resource\AbstractUri;
 use BEAR\Sunday\Provide\Transfer\ConditionalResponseInterface;
 
+use function in_array;
 use function is_string;
 
 /** @internal */
 final class ConditionalRequest
 {
+    private const array NOT_MODIFIABLE_METHODS = ['GET', 'HEAD'];
+
     /** @var array<string, string> the headers of the entry that validated the last request */
     private array $validated = [];
 
@@ -24,6 +27,12 @@ final class ConditionalRequest
         private readonly CacheFailure $failure,
         private readonly ConditionalResponseInterface $conditionalResponse,
     ) {
+    }
+
+    /** A 304 skips the resource, so any other method would lose its write; an unknown method is not refused */
+    public function answers(string|null $method): bool
+    {
+        return $method === null || in_array($method, self::NOT_MODIFIABLE_METHODS, true);
     }
 
     /**

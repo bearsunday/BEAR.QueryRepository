@@ -19,6 +19,7 @@ use FakeVendor\HelloWorld\Resource\Page\Index;
 use Koriym\SemanticLogger\NullSemanticLogger;
 use LogicException;
 use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\Injector;
 use Ray\Di\InjectorInterface;
@@ -29,6 +30,7 @@ use Symfony\Component\Cache\CacheItem;
 use function assert;
 use function restore_error_handler;
 use function set_error_handler;
+use function strtolower;
 
 use const E_USER_WARNING;
 
@@ -245,6 +247,50 @@ class HttpCacheTest extends TestCase
             $this->assertSame('read', $error->operation, $class);
             $this->assertSame('app://self/user?id=1', $error->uri, $class);
         }
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function methodProvider(): iterable
+    {
+        yield 'GET' => ['GET', true];
+        yield 'HEAD' => ['HEAD', true];
+        yield 'POST' => ['POST', false];
+        yield 'PUT' => ['PUT', false];
+        yield 'PATCH' => ['PATCH', false];
+        yield 'DELETE' => ['DELETE', false];
+    }
+
+    /** A 304 to a write skips the resource, so the write is lost */
+    #[DataProvider('methodProvider')]
+    public function testOnlyASafeMethodIsAnsweredNotModifiedOverHttp(string $method, bool $expected): void
+    {
+        $resource = (new Injector(ModuleFactory::getInstance('FakeVendor\HelloWorld')))->getInstance(ResourceInterface::class);
+        $user = $resource->get('app://self/user', ['id' => 1]);
+        $storage = ResourceStorageTest::getResourceStorageInstance();
+        $storage->saveValue($user, 10);
+        $httpCache = new HttpCache(new ConditionalRequest($storage, new CacheLogScope(new NullSemanticLogger()), new CacheFailure(new NullSemanticLogger()), new ConditionalResponse()));
+        $server = ['REQUEST_METHOD' => $method, 'HTTP_IF_NONE_MATCH' => $user->headers[Header::ETAG]];
+
+        $this->assertSame($expected, $httpCache->isNotModified($server));
+        $this->assertSame($expected, $httpCache->isNotModifiedFor($user->uri, $server));
+    }
+
+    /** The CLI request form carries the method as its first argument */
+    #[DataProvider('methodProvider')]
+    public function testOnlyASafeMethodIsAnsweredNotModifiedInCli(string $method, bool $expected): void
+    {
+        $resource = (new Injector(ModuleFactory::getInstance('FakeVendor\HelloWorld')))->getInstance(ResourceInterface::class);
+        $user = $resource->get('app://self/user', ['id' => 1]);
+        $storage = ResourceStorageTest::getResourceStorageInstance();
+        $storage->saveValue($user, 10);
+        $httpCache = new CliHttpCache(new ConditionalRequest($storage, new CacheLogScope(new NullSemanticLogger()), new CacheFailure(new NullSemanticLogger()), new ConditionalResponse()));
+        $server = [
+            'argc' => 4,
+            'argv' => ['bootstrap', strtolower($method), 'app://self/user?id=1', 'If-None-Match=' . $user->headers[Header::ETAG]],
+        ];
+
+        $this->assertSame($expected, $httpCache->isNotModified($server));
+        $this->assertSame($expected, $httpCache->isNotModifiedFor($user->uri, $server));
     }
 
     public function testAClientChosenUnpoolableTokenIsAMissNotAnError(): void
