@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
-use Fiber;
 use Override;
 use Psr\Cache\CacheItemInterface;
+use Swoole\Coroutine;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\CacheItem;
 
-/** A pool that hands control to another fiber at each round trip, as a network store does in a coroutine server */
+/**
+ * A pool that hands control to another coroutine at each round trip, as a network store does in a coroutine server
+ *
+ * Only a coroutine whose context has this class name set yields; whoever set it resumes the coroutine.
+ */
 final class FakeSuspendingPool extends ArrayAdapter
 {
     #[Override]
@@ -40,8 +44,8 @@ final class FakeSuspendingPool extends ArrayAdapter
 
     private function suspend(): void
     {
-        if (Fiber::getCurrent() instanceof Fiber) {
-            Fiber::suspend();
+        if ((Coroutine::getContext()[self::class] ?? false) === true) {
+            Coroutine::yield();
         }
     }
 }

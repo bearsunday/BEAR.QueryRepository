@@ -7,11 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- `RequestStateInterface` holds what the package keeps while it serves one request. A host that serves several requests at once in one process, such as a Swoole coroutine server, binds its own implementation.
-
 ### Fixed
-- A host that binds `RequestStateInterface` keeps the dependencies `#[DependsOn]` reads apart for requests served at the same time in one process; sharing them left a parent stored after a write to its dependency. PHP-FPM is not affected.
+- Swoole coroutines of one worker each read their own `#[DependsOn]` dependencies. Sharing them left a parent stored after a write to its dependency, and left a response that read a dependency another coroutine was running unstored (`Cache-Control: no-store`). PHP-FPM is not affected.
 
 ## [1.22.0] - 2026-12-17
 

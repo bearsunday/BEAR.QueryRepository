@@ -6,7 +6,6 @@ namespace BEAR\QueryRepository\Internal;
 
 use BEAR\QueryRepository\Exception\TemplateLacksRequiredParameter;
 use BEAR\QueryRepository\Internal\NamedParam\NamedParams;
-use BEAR\QueryRepository\RequestStateInterface;
 use BEAR\QueryRepository\ResourceDonut;
 use BEAR\QueryRepository\ResourceState;
 use BEAR\QueryRepository\ResourceStorageInterface;
@@ -61,7 +60,7 @@ final class DependsOnTags
         private readonly BaseUriTag $baseUriTag,
         private readonly EmbeddedUris $embeddedUris,
         private readonly RequiredParameterCheck $requiredParameterCheck,
-        private readonly RequestStateInterface $requestState,
+        private readonly DependsOnProgressStore $progressStore,
     ) {
     }
 
@@ -290,7 +289,7 @@ final class DependsOnTags
 
     private function progress(): DependsOnProgress
     {
-        return $this->requestState->of(DependsOnProgress::class, static fn (): DependsOnProgress => new DependsOnProgress());
+        return $this->progressStore->current();
     }
 
     /**
