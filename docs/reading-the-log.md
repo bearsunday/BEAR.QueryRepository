@@ -266,7 +266,8 @@ what the edge holds.
 
 **A `conditional_request` closing `cache_hit{layer: etag}` is a 304** — the whole request
 answered by the stored entry the validator names, without running the resource. It is the only
-place a 304 appears.
+place a 304 appears. Only GET and HEAD are asked: a request with any other method runs and
+records no `conditional_request`.
 Which question was asked depends on where the application put the check: `isNotModified($server)`
 runs before routing and can only ask whether the validator is alive somewhere, so a validator a
 client obtained for another URI satisfies it. `isNotModifiedFor($uri, $server)` asks whether the

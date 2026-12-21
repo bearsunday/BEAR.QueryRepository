@@ -11,6 +11,6 @@ use BEAR\Resource\AbstractUri;
  */
 interface UriScopedHttpCacheInterface
 {
-    /** @param array{HTTP_IF_NONE_MATCH?: string} $server */
+    /** @param array{HTTP_IF_NONE_MATCH?: string, REQUEST_METHOD?: string} $server */
     public function isNotModifiedFor(AbstractUri $uri, array $server): bool;
 }
