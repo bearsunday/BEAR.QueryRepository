@@ -19,6 +19,5 @@ parameters:
     - */tests/tmp/*
     - */tests/Fake/*
     - */src/StorageRedisCacheProvider.php*
-    - */tests/ConcurrentDependsOnTest.php
   stubFiles:
   		- tests/stubs/Injector.phpstub

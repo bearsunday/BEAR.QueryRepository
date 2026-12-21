@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- Swoole coroutines of one worker each read their own `#[DependsOn]` dependencies. Sharing them left a parent stored after a write to its dependency, and left a response that read a dependency another coroutine was running unstored (`Cache-Control: no-store`). PHP-FPM is not affected.
+- Swoole coroutines of one worker each read their own `#[DependsOn]` dependencies; sharing them left a parent stored after a write to its dependency, or left a response unstored (`Cache-Control: no-store`). PHP-FPM is not affected.
 
 ## [1.22.0] - 2026-12-17
 

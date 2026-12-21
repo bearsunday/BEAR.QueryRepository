@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BEAR\QueryRepository;
 
+use ArrayObject;
 use BEAR\RepositoryModule\Annotation\ResourceObjectPool;
 use BEAR\Resource\ResourceInterface;
 use BEAR\Resource\Uri;
@@ -18,6 +19,8 @@ use Symfony\Component\Cache\Adapter\AdapterInterface;
 use Throwable;
 
 use function array_filter;
+use function assert;
+use function is_int;
 use function restore_error_handler;
 use function set_error_handler;
 use function Swoole\Coroutine\run;
@@ -123,17 +126,21 @@ class ConcurrentDependsOnTest extends TestCase
         $thrown = null;
         $cids = [];
         foreach ($requests as $request) {
-            $cids[] = Coroutine::create(static function () use ($request, &$thrown): void {
-                Coroutine::getContext()[FakeSuspendingPool::class] = true;
+            $cid = Coroutine::create(static function () use ($request, &$thrown): void {
+                $context = Coroutine::getContext();
+                assert($context instanceof ArrayObject);
+                $context[FakeSuspendingPool::class] = true;
                 try {
                     $request();
                 } catch (Throwable $e) {
                     $thrown = $e;
                 }
             });
+            assert(is_int($cid));
+            $cids[] = $cid;
         }
 
-        while ($cids = array_filter($cids, Coroutine::exists(...))) {
+        while ($cids = array_filter($cids, static fn (int $cid): bool => Coroutine::exists($cid) === true)) {
             foreach ($cids as $cid) {
                 Coroutine::resume($cid);
             }
