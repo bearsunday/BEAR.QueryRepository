@@ -33,7 +33,7 @@ final class DependsOnProgressStore
     {
         $coroutine = self::SWOOLE_COROUTINE;
         if (! class_exists($coroutine, false)) {
-            return $this->ofProcess;
+            return $this->ofProcess; // @codeCoverageIgnore
         }
 
         $cid = $coroutine::getCid();
