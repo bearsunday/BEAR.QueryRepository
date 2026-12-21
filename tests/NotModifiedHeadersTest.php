@@ -92,7 +92,7 @@ class NotModifiedHeadersTest extends TestCase
     {
         $conditionalRequest = new ConditionalRequest($this->storage, new CacheLogScope(new NullSemanticLogger()), new CacheFailure(new NullSemanticLogger()), new ConditionalResponse());
 
-        $this->assertTrue($conditionalRequest->isNotModified('"stale", W/' . $this->etag, []));
+        $this->assertTrue($conditionalRequest->isNotModified('"stale", W/' . $this->etag, [], 'GET'));
         $this->assertSame([
             Header::CACHE_CONTROL => 'max-age=60',
             Header::ETAG => $this->etag,
@@ -105,12 +105,12 @@ class NotModifiedHeadersTest extends TestCase
     {
         $conditionalRequest = new ConditionalRequest($this->storage, new CacheLogScope(new NullSemanticLogger()), new CacheFailure(new NullSemanticLogger()), new ConditionalResponse());
 
-        $this->assertTrue($conditionalRequest->isNotModified($this->etag, []));
+        $this->assertTrue($conditionalRequest->isNotModified($this->etag, [], 'GET'));
         $this->assertNotSame([], $conditionalRequest->notModifiedHeaders());
         $this->assertSame([], $conditionalRequest->notModifiedHeaders(), 'taken once');
 
-        $this->assertTrue($conditionalRequest->isNotModified($this->etag, []));
-        $this->assertFalse($conditionalRequest->isNotModified('"stale"', []));
+        $this->assertTrue($conditionalRequest->isNotModified($this->etag, [], 'GET'));
+        $this->assertFalse($conditionalRequest->isNotModified('"stale"', [], 'GET'));
         $this->assertSame([], $conditionalRequest->notModifiedHeaders(), 'the request before validated, this one did not');
     }
 
@@ -182,7 +182,7 @@ class NotModifiedHeadersTest extends TestCase
             }
         };
         $conditionalRequest = new ConditionalRequest($this->storage, new CacheLogScope(new NullSemanticLogger()), new CacheFailure(new NullSemanticLogger()), $filter);
-        $this->assertTrue($conditionalRequest->isNotModified($this->etag, []));
+        $this->assertTrue($conditionalRequest->isNotModified($this->etag, [], 'GET'));
 
         try {
             $conditionalRequest->notModifiedHeaders();
@@ -198,13 +198,13 @@ class NotModifiedHeadersTest extends TestCase
         $otherEtag = $this->save($other, [Header::CACHE_CONTROL => 'private, max-age=5']);
         $conditionalRequest = new ConditionalRequest($this->storage, new CacheLogScope(new NullSemanticLogger()), new CacheFailure(new NullSemanticLogger()), new ConditionalResponse());
 
-        $this->assertTrue($conditionalRequest->isNotModifiedFor($other, $otherEtag));
+        $this->assertTrue($conditionalRequest->isNotModifiedFor($other, $otherEtag, 'GET'));
         $this->assertSame([
             Header::CACHE_CONTROL => 'private, max-age=5',
             Header::ETAG => $otherEtag,
         ], self::sorted($conditionalRequest->notModifiedHeaders()));
 
-        $this->assertFalse($conditionalRequest->isNotModifiedFor($other, $this->etag));
+        $this->assertFalse($conditionalRequest->isNotModifiedFor($other, $this->etag, 'GET'));
         $this->assertSame([], $conditionalRequest->notModifiedHeaders(), 'a live validator of another URI');
     }
 
@@ -233,7 +233,7 @@ class NotModifiedHeadersTest extends TestCase
         $ro = $injector->getInstance(ResourceInterface::class)->get(self::SHARED);
         $conditionalRequest = $injector->getInstance(ConditionalRequest::class);
 
-        $this->assertTrue($conditionalRequest->isNotModified($ro->headers[Header::ETAG], []));
+        $this->assertTrue($conditionalRequest->isNotModified($ro->headers[Header::ETAG], [], 'GET'));
         $this->assertSame([Header::CACHE_CONTROL => $ro->headers[Header::CACHE_CONTROL]], $conditionalRequest->notModifiedHeaders());
     }
 

@@ -255,7 +255,7 @@ lifetime ヘッダの無いマップは、CDN に lifetime 指示を与えなか
 
 **`cache_hit{layer: etag}` で閉じる `conditional_request` が 304 です** — リソースを走らせずに、
 検証子が指す保存済みエントリだけでリクエスト全体に答えています。304 が現れるのはここだけです。
-判定するのは GET と HEAD だけで、ほかのメソッドのリクエストは走り、`conditional_request` を記録しません。
+GET と HEAD 以外のメソッドのリクエストは判定せずに走らせ、`conditional_request` を記録しません。
 アプリがどこで判定したかで、問いが変わります。`isNotModified($server)` はルーティング前に走るので
 「その検証子がどこかで生きているか」しか訊けません — 別 URI で受け取った検証子でも通ります。
 `isNotModifiedFor($uri, $server)` は「要求されたリソースに対して発行された検証子か」を訊きます

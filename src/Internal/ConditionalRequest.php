@@ -63,13 +63,13 @@ final class ConditionalRequest
     public function isNotModified(
         string|null $ifNoneMatch,
         array $server,
-        string|null $method = null,
+        string|null $method,
     ): bool {
         return $this->answer($ifNoneMatch, null, $this->requestUri($server), $method);
     }
 
     /** A validator issued for another URI does not match */
-    public function isNotModifiedFor(AbstractUri $uri, string|null $ifNoneMatch, string|null $method = null): bool
+    public function isNotModifiedFor(AbstractUri $uri, string|null $ifNoneMatch, string|null $method): bool
     {
         return $this->answer($ifNoneMatch, $uri, (string) $uri, $method);
     }
