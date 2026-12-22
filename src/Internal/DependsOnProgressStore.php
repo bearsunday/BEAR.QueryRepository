@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\QueryRepository\Internal;
 
 use ArrayObject;
+use WeakMap;
 
 use function class_exists;
 use function is_int;
@@ -21,11 +22,35 @@ final class DependsOnProgressStore
     /** A string, so static analysis needs no ext-swoole */
     private const string SWOOLE_COROUTINE = 'Swoole\Coroutine';
 
-    private readonly DependsOnProgress $ofProcess;
+    private DependsOnProgress $ofProcess;
+
+    /** @var WeakMap<object, DependsOnProgress> by coroutine context; kept here, so an imported application in the same coroutine has its own */
+    private WeakMap $ofCoroutine;
 
     public function __construct()
     {
+        $this->reset();
+    }
+
+    /** @return array{} nothing in progress is carried into a serialized application */
+    public function __serialize(): array
+    {
+        return [];
+    }
+
+    /** @param array<array-key, mixed> $data */
+    public function __unserialize(array $data): void
+    {
+        unset($data);
+        $this->reset();
+    }
+
+    private function reset(): void
+    {
         $this->ofProcess = new DependsOnProgress(null);
+        /** @var WeakMap<object, DependsOnProgress> $ofCoroutine */
+        $ofCoroutine = new WeakMap();
+        $this->ofCoroutine = $ofCoroutine;
     }
 
     /** @psalm-suppress MixedMethodCall, MixedAssignment */
@@ -46,13 +71,13 @@ final class DependsOnProgressStore
             return $this->ofProcess; // @codeCoverageIgnore
         }
 
-        $progress = $context[DependsOnProgress::class] ?? null;
+        $progress = $this->ofCoroutine[$context] ?? null;
         if ($progress instanceof DependsOnProgress) {
             return $progress;
         }
 
         $progress = new DependsOnProgress($this->ofAncestor($coroutine, $cid));
-        $context[DependsOnProgress::class] = $progress;
+        $this->ofCoroutine[$context] = $progress;
         $coroutine::defer($progress->end(...));
 
         return $progress;
@@ -72,7 +97,7 @@ final class DependsOnProgressStore
                 return $this->ofProcess;
             }
 
-            $progress = $context[DependsOnProgress::class] ?? null;
+            $progress = $this->ofCoroutine[$context] ?? null;
             if ($progress instanceof DependsOnProgress) {
                 return $progress;
             }

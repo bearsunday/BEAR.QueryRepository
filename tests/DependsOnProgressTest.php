@@ -42,6 +42,25 @@ class DependsOnProgressTest extends TestCase
     }
 
     #[RequiresPhpExtension('swoole')]
+    public function testTwoApplicationsInOneCoroutineEachHaveTheirOwnProgress(): void
+    {
+        $host = new DependsOnProgressStore();
+        $imported = new DependsOnProgressStore();
+        $seenByImported = false;
+        $seenByChildOfImported = false;
+        run(static function () use ($host, $imported, &$seenByImported, &$seenByChildOfImported): void {
+            $host->current()->inProgress['user'] = true;
+            $seenByImported = $imported->current()->inProgressOf('user');
+            Coroutine::create(static function () use ($imported, &$seenByChildOfImported): void {
+                $seenByChildOfImported = $imported->current()->inProgressOf('user');
+            });
+        });
+
+        $this->assertNull($seenByImported);
+        $this->assertNull($seenByChildOfImported);
+    }
+
+    #[RequiresPhpExtension('swoole')]
     public function testTheProgressOfACoroutineThatExitedIsReleased(): void
     {
         $store = new DependsOnProgressStore();
