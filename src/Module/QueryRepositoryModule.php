@@ -12,6 +12,7 @@ use BEAR\QueryRepository\Internal\CacheLogScope;
 use BEAR\QueryRepository\Internal\CacheTags;
 use BEAR\QueryRepository\Internal\CommandQuery;
 use BEAR\QueryRepository\Internal\CommandScope;
+use BEAR\QueryRepository\Internal\DependsOnProgressStore;
 use BEAR\QueryRepository\Internal\DependsOnRows;
 use BEAR\QueryRepository\Internal\DependsOnTags;
 use BEAR\QueryRepository\Internal\EmbeddedUris;
@@ -91,6 +92,7 @@ final class QueryRepositoryModule extends AbstractModule
         $this->bind(ResourceParamSources::class);
         $this->bind(DependsOnRows::class);
         $this->bind(DependsOnTags::class)->in(Scope::SINGLETON);
+        $this->bind(DependsOnProgressStore::class)->in(Scope::SINGLETON);
         $this->bind(CacheDependencyCollector::class);
         $this->bind(BaseUriTag::class);
         $this->bind(EmbeddedUris::class);

@@ -11,6 +11,7 @@ use BEAR\QueryRepository\Internal\CacheIdentityFactory;
 use BEAR\QueryRepository\Internal\CacheLogScope;
 use BEAR\QueryRepository\Internal\CacheTags;
 use BEAR\QueryRepository\Internal\DeclaredCacheControl;
+use BEAR\QueryRepository\Internal\DependsOnProgressStore;
 use BEAR\QueryRepository\Internal\DependsOnRows;
 use BEAR\QueryRepository\Internal\DependsOnTags;
 use BEAR\QueryRepository\Internal\DonutRepository;
@@ -441,7 +442,7 @@ class DonutMaterialDependencyTest extends TestCase
         $storage = $injector->getInstance(ResourceStorageInterface::class);
         $logger = $injector->getInstance(SemanticLoggerInterface::class, CacheLog::class);
         $sources = new ResourceParamSources($resource, $storage, $cacheTags);
-        $dependsOnTags = new DependsOnTags(new DependsOnRows(), new UriTemplates(), $uriTag, $resource, $storage, $identityFactory, $sources, $baseUriTag, new EmbeddedUris(new UriTemplates(), $resource), new RequiredParameterCheck($resource, new UriTemplates()));
+        $dependsOnTags = new DependsOnTags(new DependsOnRows(), new UriTemplates(), $uriTag, $resource, $storage, $identityFactory, $sources, $baseUriTag, new EmbeddedUris(new UriTemplates(), $resource), new RequiredParameterCheck($resource, new UriTemplates()), new DependsOnProgressStore());
 
         return [
             $resource,
